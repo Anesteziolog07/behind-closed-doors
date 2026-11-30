@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'behind-closed-doors-';
-const CACHE = CACHE_PREFIX + 'ebeb4202983c';
+const CACHE = CACHE_PREFIX + 'c91ddf516a9a';
 const shell = ["./", "index.html", "lighthouse.html", "greenhouse.html", "app.js", "manifest.webmanifest", "assets/style.css", "assets/three.min.js", "assets/GLTFLoader.js", "assets/cover-lighthouse.jpg", "assets/cover-greenhouse.jpg", "assets/lighthouse.js", "assets/greenhouse.js", "assets/icon-180.png", "assets/icon-192.png", "assets/icon-512.png"];
 const assets = new Set(["./", "index.html", "lighthouse.html", "greenhouse.html", "app.js", "manifest.webmanifest", "assets/style.css", "assets/three.min.js", "assets/GLTFLoader.js", "assets/cover-lighthouse.jpg", "assets/cover-greenhouse.jpg", "assets/lighthouse.js", "assets/greenhouse.js", "assets/icon-180.png", "assets/icon-192.png", "assets/icon-512.png", "assets/coast.jpg", "assets/room.glb", "assets/greenhouse.glb"].map(path => new URL(path,self.registration.scope).pathname));
 

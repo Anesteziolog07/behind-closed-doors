@@ -12,15 +12,15 @@ const modal = byId('modal');
 const views = ['Северо-запад', 'Северо-восток', 'Юго-восток', 'Юго-запад'];
 
 const inventory = {
-  elbow:['Медное колено','Изогнутая секция трубы с двумя муфтами.'],
-  key:['Запасной ключ','Ключ с биркой от двери оранжереи.'],
+  elbow: ['Медное колено','pump','elbowIn'],
+  key: ['Ключ','exit','won'],
 };
 const stations = {
-  bench:['Стол для рассады','У северного окна',[1.34,.84,-1.43],'north',['bench','drawer','tray','elbow'],0],
-  journal:['Журнал садовника','На столе',[1.51,1.12,-2.02],'north',['journal'],0],
-  pump:['Щит полива','Западная стена',[-2.65,1.78,-.70],'west',['pump'],0],
-  tank:['Поплавковый бак','Южная стена',[.81,1.23,2.12],'south',['tank','float','key'],3],
-  exit:['Выход','Восточная стена',[2.84,1.21,.012],'east',['exitFrame','exit'],1],
+  bench:['Стол для рассады',[1.34,.84,-1.43],'north',['bench','drawer','tray','elbow'],0],
+  journal:['Журнал садовника',[1.51,1.12,-2.02],'north',['journal'],0],
+  pump:['Щит полива',[-2.65,1.78,-.70],'west',['pump'],0],
+  tank:['Поплавковый бак',[.81,1.23,2.12],'south',['tank','float','key'],3],
+  exit:['Выход',[2.84,1.21,.012],'east',['exitFrame','exit'],1],
 };
 const rotatedSurfaces = {
   north:['north','bench','journal','drawer','tray','elbow'],
@@ -60,34 +60,10 @@ function connectedPath() {
   return [];
 }
 
-function held(item) {
-  return item === 'elbow' ? game.elbowFound && !game.elbowIn : game.keyFound && !game.won;
-}
-function put(item) {
-  if (!held(item)) return;
-  if (item === 'elbow' && inspected === 'pump') {
-    game.elbowIn = true;
-    selected = '';
-    update();
-    flash('Муфты затянулись. Секция на месте.');
-  }
-  if (item === 'key' && inspected === 'exit') {
-    game.won = true;
-    selected = '';
-    update();
-    closeInspect();
-    setTimeout(showVictory,reducedMotion ? 0 : 700);
-  }
-}
-function selectStation(id) {
-  inspect(id);
-  if (selected) put(selected);
-}
-function runPump() {
-  if (!connectedPath().length) return flash('Давление падает. Между входом и выходом есть разрыв.');
+function resolvePuzzles() {
+  if (game.waterOn || !connectedPath().length) return false;
   game.waterOn = true;
-  update();
-  flash('Вода пошла по трубе к баку.');
+  return true;
 }
 function drawPipeBoard() {
   const board = document.createElement('div');
@@ -123,67 +99,57 @@ function drawPipeBoard() {
       button.onclick = () => {
         game.pipes[index] = (game.pipes[index]+1)%4;
         refresh();
-        paintPipeBoard();
-        save();
+        puzzleChanged(paintPipeBoard);
       };
     }
     refresh();
     board.append(button);
   });
-  const labels = document.createElement('div');
-  labels.className = 'pipe-labels';
-  labels.innerHTML = '<span>Вход слева, верхний ряд</span><span>Выход справа, нижний ряд</span>';
-  body.append(labels,board);
+  const diagram = document.createElement('div');
+  diagram.className = 'pipe-diagram';
+  const entry = document.createElement('span');
+  entry.textContent = 'Вход';
+  const exit = document.createElement('span');
+  exit.textContent = 'Выход';
+  diagram.append(entry,board,exit);
+  body.append(diagram);
 }
 
 function renderPanel() {
-  const [name,area] = stations[inspected];
-  byId('panelTitle').textContent = name;
-  byId('panelArea').textContent = area.toUpperCase();
+  byId('panelTitle').textContent = stations[inspected][0];
   body.replaceChildren();
   switch (inspected) {
     case 'bench':
       if (!game.drawer) {
-        paragraph('На досках остались кольца от влажных горшков. Под столом выдвижной ящик.');
         addActions(action('Выдвинуть ящик',() => {game.drawer = true; update();}));
       } else if (!game.trayMoved) {
-        paragraph('В ящике лоток с пакетиками семян. Лоток лежит неровно.');
         addActions(action('Приподнять лоток',() => {game.trayMoved = true; update();}));
       } else if (!game.elbowFound) {
-        paragraph('Под лотком застряло медное колено с двумя муфтами.');
         addActions(action('Взять медное колено',() => take('elbow')));
       } else {
-        paragraph('В ящике остались пакетики зимних посадок.');
+        paragraph('Семена');
       }
       break;
     case 'journal': {
       const note = document.createElement('div');
       note.className = 'journal';
-      note.textContent = '«Запасной ключ положил на поплавок. Он поднимется к краю бака, когда вода пойдёт через щит полива. После ремонта соединить вход с выходом и подать давление».';
+      note.textContent = '«Ключ на поплавке. Когда вода пойдёт через щит полива, он поднимется к краю бака».';
       body.append(note);
       break;
     }
     case 'pump':
-      if (game.waterOn) {
-        paragraph('Насос работает, вода идёт к баку.');
-        addActions(action('Осмотреть бак',() => inspect('tank'),true));
-        break;
-      }
-      paragraph(game.elbowIn ? 'Поверни секции так, чтобы труба соединила вход и выход.' : 'В центре щита пустое гнездо. По его краям видны резьбовые муфты.');
       drawPipeBoard();
-      if (held('elbow')) addActions(action('Установить медное колено',() => put('elbow')));
-      if (game.elbowIn) addActions(action('Подать давление',runPump));
+      if (game.waterOn) addActions(action('Осмотреть бак',() => inspect('tank'),true));
+      else if (held('elbow')) addActions(action('Вставить колено',() => put('elbow')));
       break;
     case 'tank':
-      paragraph(game.keyFound ? 'Поплавок поднялся к горловине бака.' :
-        game.waterOn ? 'Вода подняла поплавок. На нём лежит ключ.' :
-        'В баке почти нет воды. На поплавке у дна виден металлический блеск.');
-      if (game.waterOn && !game.keyFound) addActions(action('Взять ключ с поплавка',() => take('key')));
+      if (game.waterOn && !game.keyFound) addActions(action('Взять ключ',() => take('key')));
+      else paragraph(game.keyFound ? 'Пусто' : 'Ключ на дне');
       break;
     case 'exit':
-      paragraph(game.won ? 'Дверь открыта. За ней заснеженная дорожка.' : 'Дверь заперта на ночной замок.');
       if (held('key')) addActions(action('Отпереть дверь',() => put('key')));
-      if (game.won) addActions(action('Посмотреть финал',showVictory,true));
+      else if (game.won) addActions(action('Посмотреть финал',showVictory,true));
+      else paragraph('Заперто');
       break;
   }
 }
@@ -191,14 +157,14 @@ function getHints() {
   return [
     [!game.elbowFound,'Осмотри стол для рассады и то, что под столешницей.','Выдвинь ящик и приподними лоток с семенами.'],
     [!game.elbowIn,'Для медного колена есть подходящее гнездо.','Поставь деталь в центр щита полива у западной стены.'],
-    [!game.waterOn,'Следи за стыками. Трубы должны соединиться от входа до выхода.','Первую секцию поверни от левого края вниз. Продолжи путь через центр щита к выходу справа внизу. Затем подай давление.'],
+    [!game.waterOn,'Следи за стыками. Трубы должны соединиться от входа до выхода.','Первую секцию поверни от левого края вниз. Продолжи путь через центр щита к выходу справа внизу.'],
     [!game.keyFound,'Вода ушла к южной стене. Что изменилось там?','Забери ключ с поплавка в баке.'],
     [!game.won,'Осталось найти дверь.','Поверни комнату к восточной стене и открой дверь запасным ключом.'],
   ];
 }
 function showVictory() {
   if (!game.won) return;
-  showModal('Дверь открыта','В оранжерее снова шумит вода, а под ногами скрипит первый снег.',[
+  showModal('Дверь открыта','',[
     action('Выбрать комнату',openRooms),
     action('Остаться в оранжерее',() => modal.close(),true),
     action('Сыграть ещё раз',reset,true),
@@ -355,17 +321,40 @@ const save = () => {
 let selected = '';
 let inspected = '';
 let visitStarted = Object.keys(newGame()).some(k => typeof game[k] === 'boolean' && game[k]);
-let noticeTimer;
 let lastHint = '';
 let hintLevel = 0;
 
-function flash(text) {
-  const notice = byId('notice');
-  clearTimeout(noticeTimer);
-  notice.hidden = false;
-  notice.textContent = text;
-  noticeTimer = setTimeout(() => { notice.hidden = true; }, 3900);
+function held(item) {
+  return game[item + 'Found'] && !game[inventory[item][2]];
 }
+function canUse(item,here) {
+  return Boolean(item && held(item) && inventory[item][1] === here);
+}
+function put(item) {
+  if (!canUse(item,inspected)) return;
+  const outcome = inventory[item][2];
+  game[outcome] = true;
+  selected = '';
+  update();
+  if (outcome === 'won') {
+    closeInspect();
+    setTimeout(showVictory,reducedMotion ? 0 : 700);
+  }
+}
+function selectStation(id) {
+  inspect(id);
+  if (canUse(selected,id)) put(selected);
+}
+function puzzleChanged(repaint) {
+  if (resolvePuzzles()) {
+    update();
+  } else {
+    save();
+    repaint();
+    needsShadow = true;
+  }
+}
+
 function action(label, run, secondary = false) {
   const button = document.createElement('button');
   button.type = 'button';
@@ -388,47 +377,55 @@ function paragraph(text) {
 function renderInventory() {
   const row = byId('items');
   const focusedItem = document.activeElement?.dataset.item;
-  const buttons = Object.keys(inventory).map(item => {
+  const owned = Object.keys(inventory).filter(held);
+  const buttons = owned.map(item => {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'item' + (selected === item ? ' selected' : '');
     button.dataset.item = item;
-    button.disabled = !held(item);
-    button.title = held(item) ? inventory[item][0] : 'Пустой слот';
-    button.setAttribute('aria-label', button.title);
     button.setAttribute('aria-pressed', String(selected === item));
-    if (held(item)) {
-      const shape = document.createElement('i');
-      shape.className = 'item-icon ' + item;
-      button.append(shape);
-    }
+    const shape = document.createElement('i');
+    shape.className = 'item-icon ' + item;
+    shape.setAttribute('aria-hidden','true');
+    const title = document.createElement('span');
+    title.textContent = inventory[item][0];
+    button.append(shape,title);
     button.onclick = () => {
+      if (canUse(item,inspected)) {
+        put(item);
+        return;
+      }
       selected = selected === item ? '' : item;
+      if (selected && inspected) closeInspect();
       renderInventory();
-      if (inspected) renderPanel();
-      if (selected) flash(inventory[item][1]);
     };
     return button;
   });
   row.replaceChildren(...buttons);
-  if (focusedItem) buttons.find(button => button.dataset.item === focusedItem && !button.disabled)?.focus();
+  byId('emptyInventory').hidden = owned.length !== 0;
+  byId('inventoryHelp').textContent = selected ? 'Укажи место в комнате' : '';
+  if (focusedItem) buttons.find(button => button.dataset.item === focusedItem)?.focus({preventScroll:true});
 }
 function update() {
+  resolvePuzzles();
   save();
   renderInventory();
-  if (inspected) renderPanel();
+  if (inspected) {
+    const hadFocus = body.contains(document.activeElement);
+    renderPanel();
+    if (hadFocus) (body.querySelector('button:enabled') || panel).focus({preventScroll:true});
+  }
   if (room) updateRoom();
 }
 function take(item) {
   game[item + 'Found'] = true;
   update();
-  flash(inventory[item][0] + ' в инвентаре.');
 }
 function inspect(id) {
   if (!room) return;
-  const wall = stations[id][3];
+  const wall = stations[id][2];
   if (wall && !wallVisible(wall, targetAngle)) {
-    const difference = stations[id][5] - game.view;
+    const difference = stations[id][4] - game.view;
     turn(((difference + 6) % 4) - 2, false);
   }
   inspected = id;
@@ -462,7 +459,7 @@ function showModal(title, description, buttons, photo = false) {
   const actions = document.createElement('div');
   actions.className = 'actions';
   actions.append(...buttons);
-  modal.replaceChildren(heading, p, actions);
+  modal.replaceChildren(heading, ...(description ? [p] : []), actions);
   if (photo && COAST) {
     const image = new Image();
     image.src = COAST;
@@ -481,7 +478,6 @@ function reset() {
   lastHint = '';
   hintLevel = 0;
   byId('intro').hidden = false;
-  byId('notice').hidden = true;
   closeInspect();
   targetAngle = angle = windowState.angle = firstAngle;
   byId('angleLabel').textContent = views[0];
@@ -525,7 +521,7 @@ const cursor = new THREE.Vector2();
 const groups = {};
 const keyboardTargets = {};
 const rotationNormals = {north:[0,-1],south:[0,1],west:[-1,0],east:[1,0]};
-const focusPositions = Object.fromEntries(Object.entries(stations).map(([id, info]) => [id, new THREE.Vector3(...info[2])]));
+const focusPositions = Object.fromEntries(Object.entries(stations).map(([id, info]) => [id, new THREE.Vector3(...info[1])]));
 const isNear = (a,b) => Math.abs(a-b) < .001;
 
 function wallVisible(wall, viewAngle) {
@@ -610,7 +606,7 @@ function makeKeyboardTargets() {
 function positionKeyboardTargets() {
   for (const [id, info] of Object.entries(stations)) {
     const button = keyboardTargets[id];
-    button.hidden = Boolean(inspected || (info[3] && !wallVisible(info[3], angle)));
+    button.hidden = Boolean(inspected || (info[2] && !wallVisible(info[2], angle)));
     if (button.hidden) continue;
     point.copy(focusPositions[id]).project(camera);
     button.style.left = (point.x*.5+.5)*100+'%';
@@ -770,7 +766,7 @@ async function setup() {
     scene.add(room);
     for (const child of room.children) groups[child.name] = child;
     for (const [id, info] of Object.entries(stations)) {
-      for (const name of info[4]) groups[name].userData.station = id;
+      for (const name of info[3]) groups[name].userData.station = id;
     }
     room.traverse(object => {
       if (object.isMesh) object.castShadow = object.receiveShadow = !object.name.includes('_grain');

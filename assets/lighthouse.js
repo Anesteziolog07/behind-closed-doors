@@ -15,57 +15,37 @@ const symbols = ['○', '≈', '◇', '△'];
 const signal = [1, 0, 2];
 const cabinetCode = [2, 6, 4];
 const inventory = {
-  disk: ['Медный диск', 'Диск с выемкой в центре и насечками по краю.'],
-  lens: ['Линза', 'Линза в латунной оправе.'],
-  key: ['Ключ', 'Ключ от двери мастерской.'],
+  disk: ['Медный диск','projector','diskIn'],
+  lens: ['Линза','projector','lensIn'],
+  key: ['Ключ','exit','won'],
 };
 const stations = {
-  desk: ['Верстак', 'У окна', [1.34,.79,-1.30], 'north', ['desk','drawer','disk','lamp'], 0],
-  chart: ['Карта бакенов', 'У окна', [.94,2.13,-2.47], 'north', ['chart'], 0],
-  porthole: ['Иллюминатор', 'У окна', [-1.75,2.12,-2.39], 'north', ['porthole'], 0],
-  cabinet: ['Шкаф смотрителя', 'Западная стена', [-2.45,1.81,-.46], 'west', ['cabinet','cabinetBack','lens'], 0],
-  projector: ['Сигнальный фонарь', 'Посреди комнаты', [.96,1.27,.50], null, ['projector','projectorLens','projectorDisk'], 3],
-  screen: ['Экран', 'Южная стена', [.82,2.10,2.40], 'south', ['screen'], 3],
-  case: ['Морской сундук', 'Южная стена', [-1.79,.66,1.64], 'south', ['case','caseLid','key'], 3],
-  exit: ['Выход', 'Восточная стена', [2.73,1.28,-.23], 'east', ['exit','exitFrame'], 1],
-  shelf: ['Полка с рацией', 'Восточная стена', [2.55,2.22,2.08], 'east', ['shelf'], 1],
+  desk: ['Верстак', [1.34,.79,-1.30], 'north', ['desk','drawer','disk','lamp'], 0],
+  chart: ['Карта бакенов', [.94,2.13,-2.47], 'north', ['chart'], 0],
+  porthole: ['Иллюминатор', [-1.75,2.12,-2.39], 'north', ['porthole'], 0],
+  cabinet: ['Шкаф смотрителя', [-2.45,1.81,-.46], 'west', ['cabinet','cabinetBack','lens'], 0],
+  projector: ['Сигнальный фонарь', [.96,1.27,.50], null, ['projector','projectorLens','projectorDisk'], 3],
+  screen: ['Экран', [.82,2.10,2.40], 'south', ['screen'], 3],
+  case: ['Морской сундук', [-1.79,.66,1.64], 'south', ['case','caseLid','key'], 3],
+  exit: ['Выход', [2.73,1.28,-.23], 'east', ['exit','exitFrame'], 1],
+  shelf: ['Полка с рацией', [2.55,2.22,2.08], 'east', ['shelf'], 1],
 };
 const newGame = () => ({
   drawer:false, diskFound:false, cabinet:false, lensFound:false, diskIn:false, lensIn:false,
   lit:false, chest:false, keyFound:false, won:false, digits:[0,0,0], marks:[0,0,0], view:0,
 });
 const storageKey = 'lighthouse-last-signal-v1';
-function held(item) {
-  return {
-    disk: game.diskFound && !game.diskIn,
-    lens: game.lensFound && !game.lensIn,
-    key: game.keyFound && !game.won,
-  }[item];
-}
-function put(item) {
-  if (!held(item)) return;
-  if (item === 'key') {
-    if (inspected !== 'exit') return flash('Этот ключ нужен у двери.');
-    game.won = true;
-    selected = '';
-    update();
-    closeInspect();
-    setTimeout(showVictory, reducedMotion ? 0 : 730);
-    return;
+function resolvePuzzles() {
+  let changed = false;
+  if (!game.cabinet && cabinetCode.every((n,i) => game.digits[i] === n)) {
+    game.cabinet = true;
+    changed = true;
   }
-  if (inspected !== 'projector') return flash('Здесь эта деталь не подходит.');
-  if (item === 'disk') game.diskIn = true;
-  if (item === 'lens') game.lensIn = true;
-  selected = '';
-  update();
-  flash(item === 'disk' ? 'Диск встал в верхнее гнездо.' : 'Линза встала в оправу.');
-}
-
-function unlock(kind, matches) {
-  if (!matches) return flash(kind === 'cabinet' ? 'Код не подошёл. Замок не сдвинулся.' : 'Сундук остался закрыт.');
-  game[kind] = true;
-  update();
-  flash(kind === 'cabinet' ? 'Щёлкнул замок шкафа.' : 'Замок сундука открылся.');
+  if (!game.chest && signal.every((n,i) => game.marks[i] === n)) {
+    game.chest = true;
+    changed = true;
+  }
+  return changed;
 }
 function drawLock(isDigits) {
   const lock = document.createElement('div');
@@ -82,8 +62,7 @@ function drawLock(isDigits) {
       const step = (delta, char, label) => {
         const button = action(char, () => {
           out.textContent = values[i] = (values[i] + delta + 10) % 10;
-          paintDigits();
-          save();
+          puzzleChanged(paintDigits);
         });
         button.className = '';
         button.setAttribute('aria-label', label + ' ' + (i+1));
@@ -96,8 +75,7 @@ function drawLock(isDigits) {
         values[i] = (values[i]+1) % symbols.length;
         button.textContent = symbols[values[i]];
         button.setAttribute('aria-label', 'Символ ' + (i+1) + ': ' + button.textContent);
-        paintDigits();
-        save();
+        puzzleChanged(paintDigits);
       });
       button.className = 'symbol';
       button.setAttribute('aria-label', 'Символ ' + (i+1) + ': ' + symbols[value]);
@@ -105,33 +83,29 @@ function drawLock(isDigits) {
     }
   });
   body.append(lock);
-  const target = isDigits ? cabinetCode : signal;
-  addActions(action('Проверить замок', () => unlock(isDigits ? 'cabinet' : 'chest', values.every((n,i) => n === target[i]))));
 }
 
 function renderPanel() {
-  const [name, area] = stations[inspected];
-  byId('panelTitle').textContent = name;
-  byId('panelArea').textContent = area.toUpperCase();
+  byId('panelTitle').textContent = stations[inspected][0];
   body.replaceChildren();
   switch (inspected) {
     case 'desk':
       if (!game.drawer) {
-        paragraph('Под столешницей неглубокий выдвижной ящик.');
         addActions(action('Выдвинуть ящик', () => { game.drawer = true; update(); }));
+      } else if (!game.diskFound) {
+        addActions(action('Взять медный диск', () => take('disk')));
       } else {
-        paragraph(game.diskFound ? 'В ящике осталась записка. «Свет идёт через линзу. Диск задаёт рисунок».' : 'В ящике лежит записка и круглая медная деталь.');
-        if (!game.diskFound) addActions(action('Взять медный диск', () => take('disk')));
+        paragraph('«Свет проходит через линзу. Диск задаёт рисунок».');
       }
       break;
-    case 'chart':
-      paragraph('У каждого бакена свой номер. По карте видно, как далеко он стоит от берега.');
+    case 'chart': {
       const map = new Image();
       map.className = 'chart-image';
       map.src = chartImage;
       map.alt = 'Карта бухты. От берега в открытое море стоят бакены № 4, № 6 и № 2.';
       body.append(map);
       break;
+    }
     case 'porthole':
       if (COAST) {
         const image = new Image();
@@ -140,69 +114,56 @@ function renderPanel() {
         image.alt = 'Камни и море за иллюминатором';
         body.append(image);
       }
-      paragraph('На воде ещё видна пена. За островами расходятся тучи.');
       break;
     case 'cabinet':
-      if (game.cabinet) {
-        paragraph(game.lensFound ? 'Шкаф открыт. На полке остался круглый след от линзы.' : 'На полке лежит линза в латунной оправе.');
-        if (!game.lensFound) addActions(action('Взять линзу', () => take('lens')));
-      } else {
-        paragraph('На табличке под замком выбито «От дальнего бакена к берегу».');
+      if (!game.cabinet) {
+        paragraph('«От дальнего бакена к берегу».');
         drawLock(true);
+      } else if (!game.lensFound) {
+        addActions(action('Взять линзу', () => take('lens')));
+      } else {
+        paragraph('Пусто');
       }
       break;
     case 'projector': {
       if (game.lit) {
-        paragraph('Фонарь работает. Луч направлен на экран у южной стены.');
         addActions(action('Осмотреть экран', () => inspect('screen'), true));
-        break;
+      } else if (game.diskIn && game.lensIn) {
+        addActions(action('Включить фонарь', () => { game.lit = true; update(); }));
+      } else {
+        const options = [];
+        if (held('disk')) options.push(action('Вставить диск', () => put('disk')));
+        if (held('lens')) options.push(action('Вставить линзу', () => put('lens')));
+        if (options.length) addActions(...options);
+        else paragraph('Пустое гнездо');
       }
-      const installed = Number(game.diskIn) + Number(game.lensIn);
-      paragraph(installed === 2 ? 'Обе детали на месте. Сбоку осталась кнопка пуска.' :
-        installed ? 'Одна деталь на месте. Второе гнездо ещё пустое.' :
-        'Сверху пустое круглое гнездо, спереди пустая оправа.');
-      const options = [];
-      if (held('disk')) options.push(action('Вставить медный диск', () => put('disk'), Boolean(selected && selected !== 'disk')));
-      if (held('lens')) options.push(action('Установить линзу', () => put('lens'), Boolean(selected && selected !== 'lens')));
-      if (installed === 2) options.push(action('Включить фонарь', () => { game.lit = true; update(); flash('На южной стене вспыхнул экран.'); }));
-      if (options.length) addActions(...options);
       break;
     }
     case 'screen':
       if (!game.lit) {
-        paragraph('Пустой экран. На него направлен сигнальный фонарь.');
+        paragraph('Без сигнала');
         break;
       }
-      paragraph('На экране проступили три знака.');
       body.insertAdjacentHTML('beforeend', '<div class="signal" aria-label="Волна, круг, ромб">' + signal.map(i => '<span>' + symbols[i] + '</span>').join('') + '</div>');
       break;
     case 'case':
-      if (game.chest) {
-        paragraph(game.keyFound ? 'Сундук пуст.' : 'На дне сундука лежит ключ.');
-        if (!game.keyFound) addActions(action('Взять ключ', () => take('key')));
-      } else {
-        paragraph('На трёх колёсиках выбиты знаки. Нажимай на колёсики, чтобы повернуть их.');
-        drawLock(false);
-      }
+      if (!game.chest) drawLock(false);
+      else if (!game.keyFound) addActions(action('Взять ключ', () => take('key')));
+      else paragraph('Пусто');
       break;
     case 'exit':
-      paragraph(game.won ? 'Дверь открыта. Снаружи ведёт вниз тропа.' : 'Дверь заперта. Под ручкой узкая замочная скважина.');
-      if (held('key')) addActions(action('Открыть дверь ключом', () => put('key')));
-      if (game.won) addActions(action('Посмотреть финал', showVictory, true));
+      if (held('key')) addActions(action('Отпереть дверь', () => put('key')));
+      else if (game.won) addActions(action('Посмотреть финал', showVictory, true));
+      else paragraph('Заперто');
       break;
     case 'shelf':
-      paragraph('Рация молчит. Рядом книги с записями о штормах и судовых огнях.');
+      paragraph('Без сигнала');
       break;
   }
 }
-function selectStation(id) {
-  inspect(id);
-  if ((id === 'exit' && selected === 'key') ||
-      (id === 'projector' && ['disk','lens'].includes(selected))) put(selected);
-}
 function showVictory() {
   if (!game.won) return;
-  showModal('Ты выбрался', 'Шторм ушёл. За открытой дверью начинается тропа к берегу, а в мастерской снова горит сигнальный фонарь.', [
+  showModal('Ты выбрался', '', [
     action('Остаться в комнате', () => modal.close(), true),
     action('Выбрать комнату', openRooms),
     action('Сыграть ещё раз', reset, true),
@@ -378,17 +339,40 @@ const save = () => {
 let selected = '';
 let inspected = '';
 let visitStarted = Object.keys(newGame()).some(k => typeof game[k] === 'boolean' && game[k]);
-let noticeTimer;
 let lastHint = '';
 let hintLevel = 0;
 
-function flash(text) {
-  const notice = byId('notice');
-  clearTimeout(noticeTimer);
-  notice.hidden = false;
-  notice.textContent = text;
-  noticeTimer = setTimeout(() => { notice.hidden = true; }, 3900);
+function held(item) {
+  return game[item + 'Found'] && !game[inventory[item][2]];
 }
+function canUse(item,here) {
+  return Boolean(item && held(item) && inventory[item][1] === here);
+}
+function put(item) {
+  if (!canUse(item,inspected)) return;
+  const outcome = inventory[item][2];
+  game[outcome] = true;
+  selected = '';
+  update();
+  if (outcome === 'won') {
+    closeInspect();
+    setTimeout(showVictory,reducedMotion ? 0 : 700);
+  }
+}
+function selectStation(id) {
+  inspect(id);
+  if (canUse(selected,id)) put(selected);
+}
+function puzzleChanged(repaint) {
+  if (resolvePuzzles()) {
+    update();
+  } else {
+    save();
+    repaint();
+    needsShadow = true;
+  }
+}
+
 function action(label, run, secondary = false) {
   const button = document.createElement('button');
   button.type = 'button';
@@ -411,47 +395,55 @@ function paragraph(text) {
 function renderInventory() {
   const row = byId('items');
   const focusedItem = document.activeElement?.dataset.item;
-  const buttons = Object.keys(inventory).map(item => {
+  const owned = Object.keys(inventory).filter(held);
+  const buttons = owned.map(item => {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'item' + (selected === item ? ' selected' : '');
     button.dataset.item = item;
-    button.disabled = !held(item);
-    button.title = held(item) ? inventory[item][0] : 'Пустой слот';
-    button.setAttribute('aria-label', button.title);
     button.setAttribute('aria-pressed', String(selected === item));
-    if (held(item)) {
-      const shape = document.createElement('i');
-      shape.className = 'item-icon ' + item;
-      button.append(shape);
-    }
+    const shape = document.createElement('i');
+    shape.className = 'item-icon ' + item;
+    shape.setAttribute('aria-hidden','true');
+    const title = document.createElement('span');
+    title.textContent = inventory[item][0];
+    button.append(shape,title);
     button.onclick = () => {
+      if (canUse(item,inspected)) {
+        put(item);
+        return;
+      }
       selected = selected === item ? '' : item;
+      if (selected && inspected) closeInspect();
       renderInventory();
-      if (inspected) renderPanel();
-      if (selected) flash(inventory[item][1]);
     };
     return button;
   });
   row.replaceChildren(...buttons);
-  if (focusedItem) buttons.find(button => button.dataset.item === focusedItem && !button.disabled)?.focus();
+  byId('emptyInventory').hidden = owned.length !== 0;
+  byId('inventoryHelp').textContent = selected ? 'Укажи место в комнате' : '';
+  if (focusedItem) buttons.find(button => button.dataset.item === focusedItem)?.focus({preventScroll:true});
 }
 function update() {
+  resolvePuzzles();
   save();
   renderInventory();
-  if (inspected) renderPanel();
+  if (inspected) {
+    const hadFocus = body.contains(document.activeElement);
+    renderPanel();
+    if (hadFocus) (body.querySelector('button:enabled') || panel).focus({preventScroll:true});
+  }
   if (room) updateRoom();
 }
 function take(item) {
   game[item + 'Found'] = true;
   update();
-  flash(inventory[item][0] + ' в инвентаре.');
 }
 function inspect(id) {
   if (!room) return;
-  const wall = stations[id][3];
+  const wall = stations[id][2];
   if (wall && !wallVisible(wall, targetAngle)) {
-    const difference = stations[id][5] - game.view;
+    const difference = stations[id][4] - game.view;
     turn(((difference + 6) % 4) - 2, false);
   }
   inspected = id;
@@ -485,7 +477,7 @@ function showModal(title, description, buttons, photo = false) {
   const actions = document.createElement('div');
   actions.className = 'actions';
   actions.append(...buttons);
-  modal.replaceChildren(heading, p, actions);
+  modal.replaceChildren(heading, ...(description ? [p] : []), actions);
   if (photo && COAST) {
     const image = new Image();
     image.src = COAST;
@@ -504,7 +496,6 @@ function reset() {
   lastHint = '';
   hintLevel = 0;
   byId('intro').hidden = false;
-  byId('notice').hidden = true;
   closeInspect();
   targetAngle = angle = windowState.angle = firstAngle;
   byId('angleLabel').textContent = views[0];
@@ -548,7 +539,7 @@ const cursor = new THREE.Vector2();
 const groups = {};
 const keyboardTargets = {};
 const rotationNormals = {north:[0,-1],south:[0,1],west:[-1,0],east:[1,0]};
-const focusPositions = Object.fromEntries(Object.entries(stations).map(([id, info]) => [id, new THREE.Vector3(...info[2])]));
+const focusPositions = Object.fromEntries(Object.entries(stations).map(([id, info]) => [id, new THREE.Vector3(...info[1])]));
 const isNear = (a,b) => Math.abs(a-b) < .001;
 
 function wallVisible(wall, viewAngle) {
@@ -633,7 +624,7 @@ function makeKeyboardTargets() {
 function positionKeyboardTargets() {
   for (const [id, info] of Object.entries(stations)) {
     const button = keyboardTargets[id];
-    button.hidden = Boolean(inspected || (info[3] && !wallVisible(info[3], angle)));
+    button.hidden = Boolean(inspected || (info[2] && !wallVisible(info[2], angle)));
     if (button.hidden) continue;
     point.copy(focusPositions[id]).project(camera);
     button.style.left = (point.x*.5+.5)*100+'%';
@@ -793,7 +784,7 @@ async function setup() {
     scene.add(room);
     for (const child of room.children) groups[child.name] = child;
     for (const [id, info] of Object.entries(stations)) {
-      for (const name of info[4]) groups[name].userData.station = id;
+      for (const name of info[3]) groups[name].userData.station = id;
     }
     room.traverse(object => {
       if (object.isMesh) object.castShadow = object.receiveShadow = !object.name.includes('_grain');
