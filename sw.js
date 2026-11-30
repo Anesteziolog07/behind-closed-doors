@@ -1,0 +1,32 @@
+const CACHE_PREFIX = 'behind-closed-doors-';
+const CACHE = CACHE_PREFIX + 'ebeb4202983c';
+const shell = ["./", "index.html", "lighthouse.html", "greenhouse.html", "app.js", "manifest.webmanifest", "assets/style.css", "assets/three.min.js", "assets/GLTFLoader.js", "assets/cover-lighthouse.jpg", "assets/cover-greenhouse.jpg", "assets/lighthouse.js", "assets/greenhouse.js", "assets/icon-180.png", "assets/icon-192.png", "assets/icon-512.png"];
+const assets = new Set(["./", "index.html", "lighthouse.html", "greenhouse.html", "app.js", "manifest.webmanifest", "assets/style.css", "assets/three.min.js", "assets/GLTFLoader.js", "assets/cover-lighthouse.jpg", "assets/cover-greenhouse.jpg", "assets/lighthouse.js", "assets/greenhouse.js", "assets/icon-180.png", "assets/icon-192.png", "assets/icon-512.png", "assets/coast.jpg", "assets/room.glb", "assets/greenhouse.glb"].map(path => new URL(path,self.registration.scope).pathname));
+
+self.addEventListener('install', event => {
+  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(shell)));
+});
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.filter(key => key.startsWith(CACHE_PREFIX) && key !== CACHE).map(key => caches.delete(key)));
+    await self.clients.claim();
+  })());
+});
+self.addEventListener('fetch', event => {
+  const request = event.request;
+  const url = new URL(request.url);
+  if (request.method !== 'GET' || url.origin !== self.location.origin || !assets.has(url.pathname)) return;
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    try {
+      const response = await fetch(request);
+      if (response.ok) await cache.put(request,response.clone());
+      return response;
+    } catch (error) {
+      const cached = await cache.match(request,{ignoreSearch:true});
+      if (cached) return cached;
+      throw error;
+    }
+  })());
+});

@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Оранжерея закрылась на ночной замок. Где-то среди зимних посадок остался запасной ключ.">
+<title>Зимняя оранжерея — За закрытой дверью</title>
+
+<meta name="theme-color" content="#111e22">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="За дверью">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<link rel="icon" href="assets/icon-192.png" type="image/png">
+
+<style>
+@import "assets/style.css";
+</style>
+</head>
+<body class="greenhouse">
+<main class="game" id="game">
+  <header class="top">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"><i></i></span>
+      <div><div class="eyebrow">БОТАНИЧЕСКАЯ СТАНЦИЯ</div><h1>Зимняя оранжерея</h1></div>
+    </div>
+    <nav aria-label="Управление игрой">
+      <a class="utility rooms-link" id="roomMenu" href="./">Комнаты</a>
+      <button id="hint" class="utility" type="button"><span aria-hidden="true">?</span> Подсказка</button>
+      <button id="restart" class="utility square" type="button" aria-label="Начать заново" title="Начать заново">↺</button>
+    </nav>
+  </header>
+  <div class="stage" id="stage" aria-label="Трёхмерная комната">
+    <canvas id="scene" aria-hidden="true"></canvas>
+    <div class="coordinate" aria-hidden="true"><span></span> ОРАНЖЕРЕЯ</div>
+    <div id="keyboardTargets" class="keyboard-targets" aria-label="Предметы в комнате"></div>
+    <p id="loading" class="loading" role="status">Собираем комнату…</p>
+    <section id="intro" class="intro" aria-label="Цель игры">
+      <div class="eyebrow">ПОСЛЕ ЗАКРЫТИЯ</div>
+      <p>Оранжерея закрылась на ночной замок. Где-то среди зимних посадок остался запасной ключ.</p>
+    </section>
+    <section id="inspect" class="panel" aria-label="Осмотр предмета" tabindex="-1" hidden>
+      <div class="panel-head"><div><div id="panelArea" class="eyebrow"></div><h2 id="panelTitle"></h2></div><button id="close" class="utility square" type="button" title="Вернуться в комнату" aria-label="Вернуться в комнату">×</button></div>
+      <div id="panelBody" class="panel-body"></div>
+    </section>
+    <section id="notice" class="notice" aria-live="polite" hidden></section>
+  </div>
+  <footer class="bottom">
+    <div class="room-controls">
+      <button id="left" class="utility square" aria-label="Повернуть налево" title="Повернуть налево" type="button">↶</button>
+      <div class="view-info"><span class="eyebrow">ОБЗОР</span><strong id="angleLabel">Северо-запад</strong></div>
+      <button id="right" class="utility square" aria-label="Повернуть направо" title="Повернуть направо" type="button">↷</button>
+    </div>
+    <div class="inventory">
+      <span class="eyebrow">ИНВЕНТАРЬ</span>
+      <div id="items" class="items" aria-label="Инвентарь"></div>
+    </div>
+    <div class="tip" id="controlsTip">Потяни комнату, чтобы повернуть.<br>Нажми на предмет для осмотра.</div>
+  </footer>
+  <dialog id="modal" class="modal"></dialog>
+</main>
+<script src="assets/three.min.js"></script>
+<script src="assets/GLTFLoader.js"></script>
+<script src="assets/greenhouse.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
