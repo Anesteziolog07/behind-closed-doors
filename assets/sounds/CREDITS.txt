@@ -1,0 +1,15 @@
+Sound effects used under Creative Commons Zero 1.0
+https://creativecommons.org/publicdomain/zero/1.0/
+
+door.wav — soundofsong, door creak 1.wav
+https://freesound.org/people/soundofsong/sounds/647646/
+drawer.wav — mpue76, Opening drawer
+https://freesound.org/people/mpue76/sounds/541417/
+radio.wav — ReadeOnly, NOISEshort.wav
+https://freesound.org/people/ReadeOnly/sounds/47648/
+switch.wav — Kenney, Interface Sounds (switch_002)
+https://kenney.nl/assets/interface-sounds
+tap-a.wav, tap-b.wav, bell.wav — Kenney, Impact Sounds (impactWood_light_000, impactWood_light_002, impactBell_heavy_001)
+https://kenney.nl/assets/impact-sounds
+
+Adapted for this game by trimming, fading, balancing and converting to mono.

@@ -1,6 +1,7 @@
 const MODEL = "";
 const MODEL_URL = "assets/room.glb";
 const COAST = "assets/coast.jpg";
+const SOUND_FILES = {"tap-a": "assets/sounds/tap-a.wav", "tap-b": "assets/sounds/tap-b.wav", "switch": "assets/sounds/switch.wav", "drawer": "assets/sounds/drawer.wav", "door": "assets/sounds/door.wav", "radio": "assets/sounds/radio.wav", "bell": "assets/sounds/bell.wav"};
 'use strict';
 
 const byId = id => document.getElementById(id);
@@ -11,6 +12,85 @@ const body = byId('panelBody');
 const modal = byId('modal');
 const views = ['Северо-запад', 'Северо-восток', 'Юго-восток', 'Юго-запад'];
 
+const soundPreferenceKey = 'behind-closed-doors-sound';
+let soundOn = true;
+try { soundOn = localStorage.getItem(soundPreferenceKey) !== 'off'; } catch {}
+let soundContext;
+let soundOutput;
+let soundAborts = 0;
+let nextTap = 0;
+let tapAlternate = false;
+
+const soundBytes = Object.fromEntries(Object.entries(SOUND_FILES).map(([effect,url]) => [
+  effect, fetch(url).then(response => response.ok ? response.arrayBuffer() : null).catch(() => null),
+]));
+const decodedEffects = new Map();
+const activeEffects = new Set();
+const lastEffect = new Map();
+const soundToggle = byId('soundToggle');
+
+function renderSoundToggle() {
+  const label = soundOn ? 'Выключить звук' : 'Включить звук';
+  soundToggle.title = label;
+  soundToggle.setAttribute('aria-label',label);
+  soundToggle.setAttribute('aria-pressed',String(soundOn));
+  soundToggle.textContent = soundOn ? '🔊' : '🔇';
+}
+renderSoundToggle();
+
+function playEffect(effect) {
+  const Audio = window.AudioContext || window.webkitAudioContext;
+  if (!soundOn || !Audio) return;
+  const now = performance.now();
+  if (effect === 'tap') {
+    if (now < nextTap) return;
+    nextTap = now + 52;
+    tapAlternate = !tapAlternate;
+    effect = tapAlternate ? 'tap-a' : 'tap-b';
+  } else {
+    if (now - (lastEffect.get(effect) ?? -Infinity) < 145) return;
+    lastEffect.set(effect,now);
+  }
+  const version = soundAborts;
+  try {
+    if (!soundContext) {
+      soundContext = new Audio();
+      soundOutput = soundContext.createGain();
+      soundOutput.gain.value = .63;
+      soundOutput.connect(soundContext.destination);
+    }
+    const resumed = soundContext.state === 'running' ? Promise.resolve() : soundContext.resume();
+    if (!decodedEffects.has(effect)) {
+      decodedEffects.set(effect, soundBytes[effect].then(bytes => bytes ?
+        soundContext.decodeAudioData(bytes.slice(0)) : null).catch(() => null));
+    }
+    Promise.all([resumed,decodedEffects.get(effect)]).then(([,buffer]) => {
+      if (!buffer || !soundOn || version !== soundAborts || document.hidden) return;
+      const player = soundContext.createBufferSource();
+      player.buffer = buffer;
+      player.connect(soundOutput);
+      activeEffects.add(player);
+      player.onended = () => activeEffects.delete(player);
+      player.start();
+    }).catch(() => {});
+  } catch {}
+}
+soundToggle.onclick = () => {
+  soundOn = !soundOn;
+  soundAborts++;
+  try { localStorage.setItem(soundPreferenceKey,soundOn ? 'on' : 'off'); } catch {}
+  if (soundOn) playEffect('tap');
+  else {
+    activeEffects.forEach(player => player.stop());
+    activeEffects.clear();
+  }
+  renderSoundToggle();
+};
+document.addEventListener('click',event => {
+  const button = event.target.closest?.('button:enabled');
+  if (event.isTrusted && button && button !== soundToggle) playEffect(button.dataset.effect || 'tap');
+},true);
+
 const symbols = ['○', '≈', '◇', '△'];
 const signal = [1, 0, 2];
 const cabinetCode = [2, 6, 4];
@@ -20,7 +100,7 @@ const inventory = {
   key: ['Ключ','exit','won'],
 };
 const stations = {
-  desk: ['Верстак', [1.34,.79,-1.30], 'north', ['desk','drawer','disk','lamp'], 0],
+  desk: ['Верстак', [1.34,.79,-1.30], 'north', ['desk','drawer','disk'], 0],
   chart: ['Карта бакенов', [.94,2.13,-2.47], 'north', ['chart'], 0],
   porthole: ['Иллюминатор', [-1.75,2.12,-2.39], 'north', ['porthole'], 0],
   cabinet: ['Шкаф смотрителя', [-2.45,1.81,-.46], 'west', ['cabinet','cabinetBack','lens'], 0],
@@ -28,11 +108,13 @@ const stations = {
   screen: ['Экран', [.82,2.10,2.40], 'south', ['screen'], 3],
   case: ['Морской сундук', [-1.79,.66,1.64], 'south', ['case','caseLid','key'], 3],
   exit: ['Выход', [2.73,1.28,-.23], 'east', ['exit','exitFrame'], 1],
-  shelf: ['Полка с рацией', [2.55,2.22,2.08], 'east', ['shelf'], 1],
+  lamp: ['Настольная лампа', [.42,1.58,-2.03], 'north', ['lamp'], 0],
+  radio: ['Рация', [2.56,2.22,2.08], 'east', ['radio','radioDial'], 1],
+  bell: ['Звонок', [-2.76,1.23,1.37], 'west', ['bell','bellPlunger'], 0],
 };
 const newGame = () => ({
   drawer:false, diskFound:false, cabinet:false, lensFound:false, diskIn:false, lensIn:false,
-  lit:false, chest:false, keyFound:false, won:false, digits:[0,0,0], marks:[0,0,0], view:0,
+  lit:false, lampOff:false, radioOn:false, chest:false, keyFound:false, won:false, digits:[0,0,0], marks:[0,0,0], view:0,
 });
 const storageKey = 'lighthouse-last-signal-v1';
 function resolvePuzzles() {
@@ -91,7 +173,7 @@ function renderPanel() {
   switch (inspected) {
     case 'desk':
       if (!game.drawer) {
-        addActions(action('Выдвинуть ящик', () => { game.drawer = true; update(); }));
+        addActions(soundAction('Выдвинуть ящик', () => { game.drawer = true; update(); },'drawer'));
       } else if (!game.diskFound) {
         addActions(action('Взять медный диск', () => take('disk')));
       } else {
@@ -156,8 +238,24 @@ function renderPanel() {
       else if (game.won) addActions(action('Посмотреть финал', showVictory, true));
       else paragraph('Заперто');
       break;
-    case 'shelf':
-      paragraph('Без сигнала');
+    case 'lamp':
+      addActions(soundAction(game.lampOff ? 'Включить' : 'Выключить', () => {
+        game.lampOff = !game.lampOff;
+        update();
+      },'switch'));
+      break;
+    case 'radio':
+      if (game.radioOn) paragraph('Без сигнала');
+      addActions(soundAction(game.radioOn ? 'Выключить' : 'Включить', () => {
+        game.radioOn = !game.radioOn;
+        update();
+      },game.radioOn ? 'switch' : 'radio'));
+      break;
+    case 'bell':
+      addActions(soundAction('Позвонить', () => {
+        bellPressedUntil = performance.now()+125;
+        needsShadow = true;
+      },'bell'));
       break;
   }
 }
@@ -183,8 +281,8 @@ function getHints() {
 const rotatedSurfaces = {
   north:['north','desk','drawer','disk','lamp','porthole','chart'],
   south:['south','screen','case','caseLid','key'],
-  west:['west','cabinet','cabinetBack','lens'],
-  east:['east','exitFrame','exit','shelf'],
+  west:['west','cabinet','cabinetBack','lens','bell','bellPlunger'],
+  east:['east','exitFrame','exit','shelf','radio','radioDial'],
 };
 const lighting = {exposure:1.20, sky:0xd0ece7, ground:0x665043, sun:0xffdeb1, fill:0x8cc5d0};
 let cabinetNumbers = [];
@@ -294,8 +392,15 @@ function paintDigits() {
 let doorPivot;
 let lidPivot;
 let cabinetPivot;
+let radioPivot;
+let lampLight;
+let lampBulb;
+let radioIndicator;
+let bellPressedUntil = 0;
 function updateRoom() {
   paintDigits();
+  lampBulb.material.color.set(game.lampOff ? 0x887866 : 0xffe2a6);
+  radioIndicator.material.color.set(game.radioOn ? 0xf59e63 : 0x4b3930);
   if (sign) sign.visible = game.lit;
   if (beam) beam.visible = game.lit && wallVisible('south',angle);
   if (glow) glow.intensity = game.lit ? 1.7 : 0;
@@ -303,7 +408,11 @@ function updateRoom() {
   needsShadow = true;
 }
 function updateModels(ease) {
+  lampLight.intensity = groups.lamp.visible && !game.lampOff ? 2.2 : 0;
+  const pressed = performance.now()<bellPressedUntil;
   const moved = [
+    approach(groups.bellPlunger.position,'y',pressed ? -.033 : 0,Math.max(.35,ease)),
+    approach(radioPivot.rotation,'x',game.radioOn ? 1.16 : 0,ease),
     approach(groups.drawer.position,'z',game.drawer ? .68 : 0,ease),
     approach(doorPivot.rotation,'y',game.won ? 1.48 : 0,ease),
     approach(lidPivot.rotation,'x',game.chest ? 1.12 : 0,ease),
@@ -318,14 +427,52 @@ function updateModels(ease) {
   groups.projectorDisk.visible = game.diskIn;
   beam.visible = game.lit;
 }
+function applyDeckTexture() {
+  // Paint broad streaks in plank UV space. Mipmapping filters them at phone zoom.
+  const {texture} = canvasTexture(1024,1024,(ctx,w,h) => {
+    ctx.fillStyle = '#fff6e7';
+    ctx.fillRect(0,0,w,h);
+    let seed = 271;
+    const random = () => {
+      seed = (Math.imul(seed,1664525)+1013904223) >>> 0;
+      return seed/4294967296;
+    };
+    for (let i=0;i<255;i++) {
+      const x = random()*w;
+      const y = random()*h;
+      const length = 32+random()*215;
+      const bend = (random()-.5)*9;
+      ctx.strokeStyle = i%4 ? 'rgba(66,38,18,.13)' : 'rgba(250,250,245,.37)';
+      ctx.lineWidth = 1.5+random()*3;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(x,y);
+      ctx.bezierCurveTo(x+bend,y+length*.33,x-bend*.5,y+length*.66,x+bend*.6,y+length);
+      ctx.stroke();
+    }
+  });
+  texture.flipY = false;
+  for (const deckPiece of groups.deck.children) {
+    deckPiece.material = deckPiece.material.clone();
+    deckPiece.material.map = texture;
+  }
+}
 function prepareModels() {
   doorPivot = pivotAt(groups.exit,[2.94,.02,-1.44]);
   cabinetPivot = pivotAt(groups.cabinet,[-2.57,1.72,-1.17]);
   lidPivot = pivotAt(groups.caseLid,[-1.79,.79,2.48]);
+  radioPivot = pivotAt(groups.radioDial,[2.57,2.23,1.91]);
   makeArt();
-  const lamp = new THREE.PointLight(0xffbc6b,1.0,2.3,1.8);
-  lamp.position.set(.48,1.57,-1.98);
-  scene.add(lamp);
+  applyDeckTexture();
+  lampLight = new THREE.PointLight(0xffbe72,2.2,2.5,1.8);
+  lampLight.position.set(.48,1.52,-1.98);
+  scene.add(lampLight);
+  lampBulb = new THREE.Mesh(new THREE.SphereGeometry(.062,12,8),new THREE.MeshBasicMaterial());
+  lampBulb.position.set(.48,1.587,-1.98);
+  groups.lamp.add(lampBulb);
+  radioIndicator = new THREE.Mesh(new THREE.SphereGeometry(.021,10,8),new THREE.MeshBasicMaterial());
+  radioIndicator.position.set(2.505,2.28,1.877);
+  groups.radio.add(radioIndicator);
 }
 
 let game = newGame();
@@ -355,6 +502,7 @@ function put(item) {
   selected = '';
   update();
   if (outcome === 'won') {
+    playEffect('door');
     closeInspect();
     setTimeout(showVictory,reducedMotion ? 0 : 700);
   }
@@ -365,6 +513,7 @@ function selectStation(id) {
 }
 function puzzleChanged(repaint) {
   if (resolvePuzzles()) {
+    playEffect('switch');
     update();
   } else {
     save();
@@ -379,6 +528,11 @@ function action(label, run, secondary = false) {
   button.className = 'action' + (secondary ? ' secondary' : '');
   button.textContent = label;
   button.onclick = run;
+  return button;
+}
+function soundAction(label,run,effect) {
+  const button = action(label,run);
+  button.dataset.effect = effect;
   return button;
 }
 function addActions(...buttons) {
@@ -592,6 +746,7 @@ function stopDrag(event, canceled) {
 canvas.addEventListener('pointerup', event => stopDrag(event,false));
 canvas.addEventListener('pointercancel', event => stopDrag(event,true));
 function hitTest(event) {
+  if (event.isTrusted) playEffect('tap');
   if (inspected) {
     closeInspect();
     return;
@@ -671,15 +826,20 @@ function approach(object,key,target,amount) {
   object[key] = reducedMotion ? target : object[key]+(target-object[key])*amount;
   return true;
 }
+let sceneWidth = 0;
+let sceneHeight = 0;
 function fit() {
   const width = stage.clientWidth;
   const height = stage.clientHeight;
-  if (!width || !height) return;
+  if (!width || !height || (width === sceneWidth && height === sceneHeight)) return;
+  sceneWidth = width;
+  sceneHeight = height;
   aspect = width/height;
   renderer.setSize(width,height,false);
   needsShadow = true;
 }
 let previousTime = 0;
+let firstFrame = true;
 const focusTarget = new THREE.Vector3();
 const cameraSide = new THREE.Vector3();
 function animate(time = performance.now()) {
@@ -687,7 +847,7 @@ function animate(time = performance.now()) {
   if (!room) return;
   const dt = Math.min(140,time - previousTime);
   previousTime = time;
-  const ease = reducedMotion ? 1 : 1 - Math.exp(-dt / 105);
+  const ease = firstFrame || reducedMotion ? 1 : 1 - Math.exp(-dt / 105);
   const angleMoved = approach(windowState,'angle',targetAngle,drag?.moved ? Math.max(.36,ease) : ease);
   angle = windowState.angle;
   for (const [wall, names] of Object.entries(rotatedSurfaces)) {
@@ -727,6 +887,7 @@ function animate(time = performance.now()) {
     needsShadow = false;
   }
   renderer.render(scene,camera);
+  firstFrame = false;
 }
 const windowState = {angle};
 async function setup() {

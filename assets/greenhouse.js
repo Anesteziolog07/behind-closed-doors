@@ -1,6 +1,7 @@
 const MODEL = "";
 const MODEL_URL = "assets/greenhouse.glb";
 const COAST = "";
+const SOUND_FILES = {"tap-a": "assets/sounds/tap-a.wav", "tap-b": "assets/sounds/tap-b.wav", "switch": "assets/sounds/switch.wav", "drawer": "assets/sounds/drawer.wav", "door": "assets/sounds/door.wav", "radio": "assets/sounds/radio.wav", "bell": "assets/sounds/bell.wav"};
 'use strict';
 
 const byId = id => document.getElementById(id);
@@ -10,6 +11,85 @@ const panel = byId('inspect');
 const body = byId('panelBody');
 const modal = byId('modal');
 const views = ['Северо-запад', 'Северо-восток', 'Юго-восток', 'Юго-запад'];
+
+const soundPreferenceKey = 'behind-closed-doors-sound';
+let soundOn = true;
+try { soundOn = localStorage.getItem(soundPreferenceKey) !== 'off'; } catch {}
+let soundContext;
+let soundOutput;
+let soundAborts = 0;
+let nextTap = 0;
+let tapAlternate = false;
+
+const soundBytes = Object.fromEntries(Object.entries(SOUND_FILES).map(([effect,url]) => [
+  effect, fetch(url).then(response => response.ok ? response.arrayBuffer() : null).catch(() => null),
+]));
+const decodedEffects = new Map();
+const activeEffects = new Set();
+const lastEffect = new Map();
+const soundToggle = byId('soundToggle');
+
+function renderSoundToggle() {
+  const label = soundOn ? 'Выключить звук' : 'Включить звук';
+  soundToggle.title = label;
+  soundToggle.setAttribute('aria-label',label);
+  soundToggle.setAttribute('aria-pressed',String(soundOn));
+  soundToggle.textContent = soundOn ? '🔊' : '🔇';
+}
+renderSoundToggle();
+
+function playEffect(effect) {
+  const Audio = window.AudioContext || window.webkitAudioContext;
+  if (!soundOn || !Audio) return;
+  const now = performance.now();
+  if (effect === 'tap') {
+    if (now < nextTap) return;
+    nextTap = now + 52;
+    tapAlternate = !tapAlternate;
+    effect = tapAlternate ? 'tap-a' : 'tap-b';
+  } else {
+    if (now - (lastEffect.get(effect) ?? -Infinity) < 145) return;
+    lastEffect.set(effect,now);
+  }
+  const version = soundAborts;
+  try {
+    if (!soundContext) {
+      soundContext = new Audio();
+      soundOutput = soundContext.createGain();
+      soundOutput.gain.value = .63;
+      soundOutput.connect(soundContext.destination);
+    }
+    const resumed = soundContext.state === 'running' ? Promise.resolve() : soundContext.resume();
+    if (!decodedEffects.has(effect)) {
+      decodedEffects.set(effect, soundBytes[effect].then(bytes => bytes ?
+        soundContext.decodeAudioData(bytes.slice(0)) : null).catch(() => null));
+    }
+    Promise.all([resumed,decodedEffects.get(effect)]).then(([,buffer]) => {
+      if (!buffer || !soundOn || version !== soundAborts || document.hidden) return;
+      const player = soundContext.createBufferSource();
+      player.buffer = buffer;
+      player.connect(soundOutput);
+      activeEffects.add(player);
+      player.onended = () => activeEffects.delete(player);
+      player.start();
+    }).catch(() => {});
+  } catch {}
+}
+soundToggle.onclick = () => {
+  soundOn = !soundOn;
+  soundAborts++;
+  try { localStorage.setItem(soundPreferenceKey,soundOn ? 'on' : 'off'); } catch {}
+  if (soundOn) playEffect('tap');
+  else {
+    activeEffects.forEach(player => player.stop());
+    activeEffects.clear();
+  }
+  renderSoundToggle();
+};
+document.addEventListener('click',event => {
+  const button = event.target.closest?.('button:enabled');
+  if (event.isTrusted && button && button !== soundToggle) playEffect(button.dataset.effect || 'tap');
+},true);
 
 const inventory = {
   elbow: ['Медное колено','pump','elbowIn'],
@@ -121,7 +201,7 @@ function renderPanel() {
   switch (inspected) {
     case 'bench':
       if (!game.drawer) {
-        addActions(action('Выдвинуть ящик',() => {game.drawer = true; update();}));
+        addActions(soundAction('Выдвинуть ящик',() => {game.drawer = true; update();},'drawer'));
       } else if (!game.trayMoved) {
         addActions(action('Приподнять лоток',() => {game.trayMoved = true; update();}));
       } else if (!game.elbowFound) {
@@ -337,6 +417,7 @@ function put(item) {
   selected = '';
   update();
   if (outcome === 'won') {
+    playEffect('door');
     closeInspect();
     setTimeout(showVictory,reducedMotion ? 0 : 700);
   }
@@ -347,6 +428,7 @@ function selectStation(id) {
 }
 function puzzleChanged(repaint) {
   if (resolvePuzzles()) {
+    playEffect('switch');
     update();
   } else {
     save();
@@ -361,6 +443,11 @@ function action(label, run, secondary = false) {
   button.className = 'action' + (secondary ? ' secondary' : '');
   button.textContent = label;
   button.onclick = run;
+  return button;
+}
+function soundAction(label,run,effect) {
+  const button = action(label,run);
+  button.dataset.effect = effect;
   return button;
 }
 function addActions(...buttons) {
@@ -574,6 +661,7 @@ function stopDrag(event, canceled) {
 canvas.addEventListener('pointerup', event => stopDrag(event,false));
 canvas.addEventListener('pointercancel', event => stopDrag(event,true));
 function hitTest(event) {
+  if (event.isTrusted) playEffect('tap');
   if (inspected) {
     closeInspect();
     return;
@@ -653,15 +741,20 @@ function approach(object,key,target,amount) {
   object[key] = reducedMotion ? target : object[key]+(target-object[key])*amount;
   return true;
 }
+let sceneWidth = 0;
+let sceneHeight = 0;
 function fit() {
   const width = stage.clientWidth;
   const height = stage.clientHeight;
-  if (!width || !height) return;
+  if (!width || !height || (width === sceneWidth && height === sceneHeight)) return;
+  sceneWidth = width;
+  sceneHeight = height;
   aspect = width/height;
   renderer.setSize(width,height,false);
   needsShadow = true;
 }
 let previousTime = 0;
+let firstFrame = true;
 const focusTarget = new THREE.Vector3();
 const cameraSide = new THREE.Vector3();
 function animate(time = performance.now()) {
@@ -669,7 +762,7 @@ function animate(time = performance.now()) {
   if (!room) return;
   const dt = Math.min(140,time - previousTime);
   previousTime = time;
-  const ease = reducedMotion ? 1 : 1 - Math.exp(-dt / 105);
+  const ease = firstFrame || reducedMotion ? 1 : 1 - Math.exp(-dt / 105);
   const angleMoved = approach(windowState,'angle',targetAngle,drag?.moved ? Math.max(.36,ease) : ease);
   angle = windowState.angle;
   for (const [wall, names] of Object.entries(rotatedSurfaces)) {
@@ -709,6 +802,7 @@ function animate(time = performance.now()) {
     needsShadow = false;
   }
   renderer.render(scene,camera);
+  firstFrame = false;
 }
 const windowState = {angle};
 async function setup() {
