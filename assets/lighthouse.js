@@ -7,8 +7,6 @@ const SOUND_FILES = {"tap-a": "assets/sounds/tap-a.wav", "tap-b": "assets/sounds
 const byId = id => document.getElementById(id);
 const canvas = byId('scene');
 const stage = byId('stage');
-const panel = byId('inspect');
-const body = byId('panelBody');
 const modal = byId('modal');
 const views = ['Северо-запад', 'Северо-восток', 'Юго-восток', 'Юго-запад'];
 
@@ -98,22 +96,30 @@ const inventory = {
   key: ['Ключ','exit','won'],
 };
 const inspectionSizes = {
-  desk:[1.35,.55], chart:[1.10,.54], porthole:[1.02,.74],
-  cabinet:[.98,.70], projector:[.72,.59], screen:[1.19,.66],
-  case:[1.03,.51], exit:[.93,1.13], lamp:[.60,.53], radio:[.58,.36], bell:[.49,.34],
+  desk:[.91,.54], chart:[1.00,.58], porthole:[1.03,.86],
+  cabinet:[.89,.74], projector:[.50,.50], screen:[1.11,.63],
+  case:[.87,.74], exit:[.77,1.20], lamp:[.46,.46], radio:[.42,.34], bell:[.30,.26],
+};
+const inspectionAngles = {projector:.61};
+const inspectionElevations = {desk:12,chart:2.5,porthole:3.0,cabinet:3.6,
+  projector:8.9,screen:2.6,case:8.3,exit:3.8,lamp:7.8,radio:3.4,bell:9.1};
+const inspectionClues = {
+  chart:() => 'От открытого моря к берегу расположены бакены 2, 6 и 4.',
+  cabinet:() => !game.cabinet ? 'От дальнего бакена к берегу.' : '',
+  screen:() => game.lit ? 'Волна, круг, ромб.' : 'Без сигнала.',
 };
 const stations = {
-  desk: ['Верстак', [1.34,.79,-1.30], 'north', ['desk','drawer','disk'], 0],
-  chart: ['Карта бакенов', [.94,2.13,-2.47], 'north', ['chart'], 0],
-  porthole: ['Иллюминатор', [-1.75,2.12,-2.39], 'north', ['porthole'], 0],
-  cabinet: ['Шкаф смотрителя', [-2.45,1.81,-.46], 'west', ['cabinet','cabinetBack','lens'], 0],
-  projector: ['Сигнальный фонарь', [.96,1.27,.50], null, ['projector','projectorLens','projectorDisk'], 3],
-  screen: ['Экран', [.82,2.10,2.40], 'south', ['screen'], 3],
-  case: ['Морской сундук', [-1.79,.66,1.64], 'south', ['case','caseLid','key'], 3],
-  exit: ['Выход', [2.73,1.28,-.23], 'east', ['exit','exitFrame'], 1],
-  lamp: ['Настольная лампа', [.42,1.58,-2.03], 'north', ['lamp'], 0],
-  radio: ['Рация', [2.56,2.22,2.08], 'east', ['radio','radioDial'], 1],
-  bell: ['Звонок', [-2.76,1.23,1.37], 'west', ['bell','bellPlunger'], 0],
+  desk: ['Верстак', [1.34,.85,-1.06], 'north', ['desk','drawer','disk']],
+  chart: ['Карта бакенов', [.94,2.13,-2.47], 'north', ['chart']],
+  porthole: ['Иллюминатор', [-1.75,2.12,-2.39], 'north', ['porthole']],
+  cabinet: ['Шкаф смотрителя', [-2.45,1.81,-.46], 'west', ['cabinet','cabinetBack','lens']],
+  projector: ['Сигнальный фонарь', [.98,1.22,.21], null, ['projector','projectorLens','projectorDisk']],
+  screen: ['Экран', [.82,2.10,2.40], 'south', ['screen']],
+  case: ['Морской сундук', [-1.79,.71,1.83], 'south', ['case','caseLid','key']],
+  exit: ['Выход', [2.73,1.28,-.23], 'east', ['exit','exitFrame']],
+  lamp: ['Настольная лампа', [.40,1.48,-2.07], 'north', ['lamp']],
+  radio: ['Рация', [2.56,2.22,2.08], 'east', ['radio','radioDial']],
+  bell: ['Звонок', [-2.76,1.23,1.37], 'west', ['bell','bellPlunger']],
 };
 const newGame = () => ({
   drawer:false, diskFound:false, cabinet:false, lensFound:false, diskIn:false, lensIn:false,
@@ -130,133 +136,6 @@ function resolvePuzzles() {
     changed = true;
   }
   return changed;
-}
-function drawLock(isDigits) {
-  const lock = document.createElement('div');
-  lock.className = 'lock';
-  lock.setAttribute('aria-label', isDigits ? 'Три цифры кода' : 'Три символа замка');
-  const values = isDigits ? game.digits : game.marks;
-  values.forEach((value, i) => {
-    if (isDigits) {
-      const dial = document.createElement('div');
-      dial.className = 'dial';
-      const out = document.createElement('output');
-      out.setAttribute('aria-label', 'Цифра ' + (i+1));
-      out.textContent = value;
-      const step = (delta, char, label) => {
-        const button = action(char, () => {
-          out.textContent = values[i] = (values[i] + delta + 10) % 10;
-          puzzleChanged(paintDigits);
-        });
-        button.className = '';
-        button.setAttribute('aria-label', label + ' ' + (i+1));
-        return button;
-      };
-      dial.append(step(1, '▴', 'Увеличить цифру'), out, step(-1, '▾', 'Уменьшить цифру'));
-      lock.append(dial);
-    } else {
-      const button = action(symbols[value], () => {
-        values[i] = (values[i]+1) % symbols.length;
-        button.textContent = symbols[values[i]];
-        button.setAttribute('aria-label', 'Символ ' + (i+1) + ': ' + button.textContent);
-        puzzleChanged(paintDigits);
-      });
-      button.className = 'symbol';
-      button.setAttribute('aria-label', 'Символ ' + (i+1) + ': ' + symbols[value]);
-      lock.append(button);
-    }
-  });
-  body.append(lock);
-}
-
-function renderPanel() {
-  byId('panelTitle').textContent = stations[inspected][0];
-  body.replaceChildren();
-  switch (inspected) {
-    case 'desk':
-      if (!game.drawer) {
-        addActions(soundAction('Выдвинуть ящик', () => { game.drawer = true; update(); },'drawer'));
-      } else if (!game.diskFound) {
-        addActions(action('Взять медный диск', () => take('disk')));
-      } else {
-        paragraph('«Свет проходит через линзу. Диск задаёт рисунок».');
-      }
-      break;
-    case 'chart': {
-      const map = new Image();
-      map.className = 'chart-image';
-      map.src = chartImage;
-      map.alt = 'Карта бухты. От берега в открытое море стоят бакены № 4, № 6 и № 2.';
-      body.append(map);
-      break;
-    }
-    case 'porthole':
-      addActions(action(game.curtainsClosed ? 'Раздвинуть шторки' : 'Задвинуть шторки', () => {
-        game.curtainsClosed = !game.curtainsClosed;
-        update();
-      }));
-      break;
-    case 'cabinet':
-      if (!game.cabinet) {
-        paragraph('«От дальнего бакена к берегу».');
-        drawLock(true);
-      } else if (!game.lensFound) {
-        addActions(action('Взять линзу', () => take('lens')));
-      } else {
-        paragraph('Пусто');
-      }
-      break;
-    case 'projector': {
-      if (game.lit) {
-        addActions(action('Осмотреть экран', () => inspect('screen'), true));
-      } else if (game.diskIn && game.lensIn) {
-        addActions(action('Включить фонарь', () => { game.lit = true; update(); }));
-      } else {
-        const options = [];
-        if (held('disk')) options.push(action('Вставить диск', () => put('disk')));
-        if (held('lens')) options.push(action('Вставить линзу', () => put('lens')));
-        if (options.length) addActions(...options);
-        else paragraph('Пустое гнездо');
-      }
-      break;
-    }
-    case 'screen':
-      if (!game.lit) {
-        paragraph('Без сигнала');
-        break;
-      }
-      body.insertAdjacentHTML('beforeend', '<div class="signal" aria-label="Волна, круг, ромб">' + signal.map(i => '<span>' + symbols[i] + '</span>').join('') + '</div>');
-      break;
-    case 'case':
-      if (!game.chest) drawLock(false);
-      else if (!game.keyFound) addActions(action('Взять ключ', () => take('key')));
-      else paragraph('Пусто');
-      break;
-    case 'exit':
-      if (held('key')) addActions(action('Отпереть дверь', () => put('key')));
-      else if (game.won) addActions(action('Посмотреть финал', showVictory, true));
-      else paragraph('Заперто');
-      break;
-    case 'lamp':
-      addActions(soundAction(game.lampOff ? 'Включить' : 'Выключить', () => {
-        game.lampOff = !game.lampOff;
-        update();
-      },'switch'));
-      break;
-    case 'radio':
-      if (game.radioOn) paragraph('Без сигнала');
-      addActions(soundAction(game.radioOn ? 'Выключить' : 'Включить', () => {
-        game.radioOn = !game.radioOn;
-        update();
-      },game.radioOn ? 'switch' : 'radio'));
-      break;
-    case 'bell':
-      addActions(soundAction('Позвонить', () => {
-        bellPressedUntil = performance.now()+125;
-        needsShadow = true;
-      },'bell'));
-      break;
-  }
 }
 function showVictory() {
   if (!game.won) return;
@@ -287,7 +166,6 @@ const rotatedSurfaces = {
 const lighting = {exposure:1.20, sky:0xd0ece7, ground:0x665043, sun:0xffdeb1, fill:0x8cc5d0};
 let cabinetNumbers = [];
 let caseNumbers = [];
-let chartImage;
 let sign;
 let glow;
 let beam;
@@ -323,18 +201,29 @@ function makeArt() {
     });
     ctx.strokeStyle = '#233a3b';ctx.strokeRect(12,12,w-24,h-24);
   });
-  chartImage = chartArt.texture.image.toDataURL();
   plaque('chart',[.94,2.14,-2.493],1.66,.81,0,chartArt.texture);
   cabinetNumbers = [.10,.46,.82].map(y => {
     const image = numberTexture();
     plaque('cabinet',[-2.452,1.83,-y],.131,.127,Math.PI/2,image.texture);
     return image;
   });
-  caseNumbers = [-2.09,-1.79,-1.49].map(x => {
+  caseNumbers = [-1.49,-1.79,-2.09].map(x => {
     const image = numberTexture();
     plaque('case',[x,.48,1.383],.145,.145,Math.PI,image.texture);
     return image;
   });
+  const cabinetClue = canvasTexture(560,112,(ctx,w,h)=>{
+    ctx.fillStyle = '#ac8d60';
+    ctx.fillRect(0,0,w,h);
+    printLine(ctx,'От дальнего бакена',w/2,32,34,'#322b22');
+    printLine(ctx,'к берегу',w/2,77,34,'#322b22');
+  });
+  plaque('cabinet',[-2.473,1.505,-.46],.88,.18,Math.PI/2,cabinetClue.texture);
+  const note = new THREE.Mesh(new THREE.PlaneGeometry(.276,.199),
+    new THREE.MeshBasicMaterial({map:paperTexture('СИГНАЛ',['Линза собирает свет.','Диск задаёт рисунок.'])}));
+  note.rotation.set(-Math.PI/2,0,.15);
+  note.position.set(1.06,.901,-1.61);
+  groups.drawer.add(note);
   const exitPlate = canvasTexture(224,96,(ctx,w,h) => printLine(ctx,'ВЫХОД',w/2,h/2,49,'#eed49d'));
   plaque('exit',[2.846,1.91,-.72],.42,.18,-Math.PI/2,exitPlate.texture);
   const projectorPlate = canvasTexture(224,85,(ctx,w,h) => printLine(ctx,'СИГНАЛ',w/2,h/2,38,'#283836'));
@@ -539,6 +428,82 @@ function prepareModels() {
   groups.radio.add(radioIndicator);
 }
 
+function prepareControls() {
+  const box = controlBox;
+  bindControl(groups.drawer,'desk','Выдвинуть ящик',() => {
+    game.drawer = true;
+    playEffect('drawer');
+    update();
+  },() => !game.drawer);
+  box('disk','desk',[1.34,.915,-1.65],[.28,.070,.26],'Взять медный диск',() => take('disk'),
+    () => game.drawer && !game.diskFound);
+  bindControl(groups.porthole,'porthole',() => game.curtainsClosed ? 'Раздвинуть шторки' : 'Задвинуть шторки',() => {
+    game.curtainsClosed = !game.curtainsClosed;
+    update();
+  });
+
+  const tabs = [1,-1].map(delta => canvasTexture(120,74,(ctx,w,h) => {
+    ctx.fillStyle = '#655237';
+    ctx.fillRect(4,4,w-8,h-8);
+    ctx.strokeStyle = '#d1af73';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(4,4,w-8,h-8);
+    printLine(ctx,delta===1 ? '▲' : '▼',w/2,h/2,43,'#ffe9b7');
+  }).texture);
+  [.10,.46,.82].forEach((z,i) => {
+    const turnDigit = delta => {
+      game.digits[i] = (game.digits[i]+delta+10)%10;
+      puzzleChanged(paintDigits);
+    };
+    [1,-1].forEach((delta,index) => {
+      const y = 1.83+delta*.162;
+      plaque('cabinet',[-2.454,y,-z],.185,.104,Math.PI/2,tabs[index]);
+      box('cabinet','cabinet',[-2.446,y,-z],[.040,.122,.20],
+        () => 'Цифра '+(i+1)+': '+game.digits[i]+'. '+(delta===1?'Увеличить':'Уменьшить'),
+        () => turnDigit(delta),() => !game.cabinet);
+    });
+    box('cabinet','cabinet',[-2.444,1.83,-z],[.043,.16,.20],() => 'Повернуть цифру '+(i+1)+': '+game.digits[i],
+      () => turnDigit(1),() => !game.cabinet);
+  });
+  box('lens','cabinet',[-2.69,1.43,-.46],[.13,.37,.38],'Взять линзу',() => take('lens'),
+    () => game.cabinet && !game.lensFound);
+  box('projector','projector',[.96,1.432,.081],[.29,.085,.29],'Установить диск',() => useAt('disk'),() => held('disk'));
+  box('projector','projector',[.96,1.20,.506],[.34,.35,.085],'Установить линзу',() => useAt('lens'),() => held('lens'));
+  box('projector','projector',[1.301,1.19,.105],[.095,.148,.16],'Включить фонарь',() => {
+    game.lit = true;
+    playEffect('switch');
+    update();
+  },() => game.diskIn && game.lensIn && !game.lit);
+
+  [-1.49,-1.79,-2.09].forEach((x,i) => {
+    box('case','case',[x,.48,1.377],[.225,.205,.065],() => 'Символ '+(i+1)+': '+symbols[game.marks[i]],() => {
+      game.marks[i] = (game.marks[i]+1)%symbols.length;
+      puzzleChanged(paintDigits);
+    },() => !game.chest);
+  });
+  box('key','case',[-1.83,.80,2.06],[.39,.075,.22],'Взять ключ',() => take('key'),
+    () => game.chest && !game.keyFound);
+  box('exit','exit',[2.704,1.20,-.23],[.16,.33,.31],'Применить ключ',() => useAt('key'),() => held('key'));
+  bindControl(groups.exit,'exit','Посмотреть финал',showVictory,() => game.won);
+  box('lamp','lamp',[.347,1.226,-2.20],[.18,.13,.175],
+    () => game.lampOff ? 'Включить лампу' : 'Выключить лампу',() => {
+      game.lampOff = !game.lampOff;
+      playEffect('switch');
+      update();
+    });
+  box('radioDial','radio',[2.524,2.23,1.91],[.092,.153,.175],
+    () => game.radioOn ? 'Выключить рацию' : 'Включить рацию',() => {
+      playEffect(game.radioOn ? 'switch' : 'radio');
+      game.radioOn = !game.radioOn;
+      update();
+    });
+  box('bellPlunger','bell',[-2.76,1.312,1.37],[.17,.085,.16],'Позвонить',() => {
+    bellPressedUntil = performance.now()+125;
+    playEffect('bell');
+    needsShadow = true;
+  });
+}
+
 const roomId = document.body.dataset.room;
 const stageRoom = Campaign.rooms.find(room => room.id === roomId);
 const storageKey = stageRoom.saveKey;
@@ -572,13 +537,11 @@ function put(item) {
   if (outcome === 'won') {
     Campaign.storeVisit(roomId,true);
     playEffect('door');
-    closeInspect();
     setTimeout(showVictory,reducedMotion ? 0 : 700);
   }
 }
-function selectStation(id) {
-  inspect(id);
-  if (canUse(selected,id)) put(selected);
+function useAt(item) {
+  if (!selected || selected === item) put(item);
 }
 function puzzleChanged(repaint) {
   if (resolvePuzzles()) {
@@ -599,22 +562,6 @@ function action(label, run, secondary = false) {
   button.onclick = run;
   return button;
 }
-function soundAction(label,run,effect) {
-  const button = action(label,run);
-  button.dataset.effect = effect;
-  return button;
-}
-function addActions(...buttons) {
-  const row = document.createElement('div');
-  row.className = 'actions';
-  row.append(...buttons);
-  body.append(row);
-}
-function paragraph(text) {
-  const p = document.createElement('p');
-  p.textContent = text;
-  body.append(p);
-}
 function renderInventory() {
   const row = byId('items');
   const focusedItem = document.activeElement?.dataset.item;
@@ -632,12 +579,7 @@ function renderInventory() {
     title.textContent = inventory[item][0];
     button.append(shape,title);
     button.onclick = () => {
-      if (canUse(item,inspected)) {
-        put(item);
-        return;
-      }
       selected = selected === item ? '' : item;
-      if (selected && inspected) closeInspect();
       renderInventory();
     };
     return button;
@@ -651,11 +593,6 @@ function update() {
   resolvePuzzles();
   save();
   renderInventory();
-  if (inspected) {
-    const hadFocus = body.contains(document.activeElement);
-    renderPanel();
-    if (hadFocus) (body.querySelector('button:enabled') || panel).focus({preventScroll:true});
-  }
   if (room) updateRoom();
 }
 function take(item) {
@@ -664,25 +601,23 @@ function take(item) {
 }
 function inspect(id) {
   if (!room) return;
-  const wall = stations[id][2];
-  if (wall && !wallVisible(wall, targetAngle)) {
-    const difference = stations[id][4] - game.view;
-    turn(((difference + 6) % 4) - 2, false);
-  }
   inspected = id;
   needsShadow = true;
   visitStarted = true;
-  panel.hidden = false;
+  byId('close').hidden = false;
+  byId('left').disabled = byId('right').disabled = true;
+  const clue = inspectionClues[id]?.();
+  byId('inspectionName').textContent = clue ? stations[id][0]+'. '+clue : stations[id][0];
   stage.classList.add('inspecting');
   byId('intro').hidden = true;
-  renderPanel();
-  panel.focus({preventScroll:true});
 }
 function closeInspect(restoreFocus = false) {
   const previous = inspected;
   inspected = '';
   needsShadow = true;
-  panel.hidden = true;
+  byId('close').hidden = true;
+  byId('left').disabled = byId('right').disabled = false;
+  byId('inspectionName').textContent = '';
   stage.classList.remove('inspecting');
   if (restoreFocus && keyboardTargets[previous]) {
     keyboardTargets[previous].hidden = false;
@@ -754,6 +689,8 @@ let targetAngle = angle;
 let room;
 let renderer;
 let drag;
+const fingers = new Map();
+let pinch = null;
 let needsShadow = true;
 let aspect = 1;
 let halfHeight = 4.6;
@@ -767,6 +704,7 @@ const ray = new THREE.Raycaster();
 const cursor = new THREE.Vector2();
 const groups = {};
 const keyboardTargets = {};
+const objectControls = [];
 const rotationNormals = {north:[0,-1],south:[0,1],west:[-1,0],east:[1,0]};
 const focusPositions = Object.fromEntries(Object.entries(stations).map(([id, info]) => [id, new THREE.Vector3(...info[1])]));
 const isNear = (a,b) => Math.abs(a-b) < .001;
@@ -775,8 +713,8 @@ function wallVisible(wall, viewAngle) {
   const [x,z] = rotationNormals[wall];
   return Math.sin(viewAngle)*x + Math.cos(viewAngle)*z < .11;
 }
-function turn(step, close = true) {
-  if (close) closeInspect();
+function turn(step) {
+  if (inspected) return;
   targetAngle -= step*quarterTurn;
   game.view = ((game.view+step)%4+4)%4;
   byId('angleLabel').textContent = views[game.view];
@@ -791,74 +729,152 @@ document.addEventListener('keydown', event => {
   if (event.key === 'ArrowLeft') turn(-1);
   if (event.key === 'ArrowRight') turn(1);
 });
+function fingerDistance() {
+  const [a,b] = fingers.values();
+  return Math.hypot(a.x-b.x,a.y-b.y);
+}
 canvas.addEventListener('pointerdown', event => {
-  if (event.button !== 0 || drag || !room) return;
-  drag = {id:event.pointerId, x:event.clientX, angle:targetAngle, moved:false};
+  if (event.button !== 0 || !room) return;
   canvas.setPointerCapture(event.pointerId);
+  if (event.pointerType === 'touch') {
+    fingers.set(event.pointerId,{x:event.clientX,y:event.clientY});
+    if (fingers.size === 2) {
+      pinch = {distance:fingerDistance(), closes:Boolean(inspected)};
+      if (drag?.moved) targetAngle = drag.angle;
+      drag = null;
+      canvas.classList.remove('dragging');
+    }
+    if (pinch) return;
+  }
+  if (drag) return;
+  drag = {id:event.pointerId,x:event.clientX,y:event.clientY,angle:targetAngle,moved:false};
 });
 canvas.addEventListener('pointermove', event => {
+  const finger = fingers.get(event.pointerId);
+  if (finger) {
+    finger.x = event.clientX;
+    finger.y = event.clientY;
+  }
+  if (pinch) {
+    if (pinch.closes && fingers.size === 2 && fingerDistance() < pinch.distance*.77) {
+      pinch.closes = false;
+      closeInspect();
+    }
+    return;
+  }
   if (drag?.id !== event.pointerId) return;
   const dx = event.clientX - drag.x;
-  if (Math.abs(dx) > 6 && !drag.moved) {
-    drag.moved = true;
-    closeInspect();
+  if (Math.hypot(dx,event.clientY-drag.y) > 7) drag.moved = true;
+  if (drag.moved && !inspected) {
     canvas.classList.add('dragging');
+    targetAngle = drag.angle + dx*.010;
   }
-  if (drag.moved) targetAngle = drag.angle + dx*.010;
 });
 function stopDrag(event, canceled) {
+  fingers.delete(event.pointerId);
+  if (pinch) {
+    if (fingers.size === 0) pinch = null;
+    return;
+  }
   if (drag?.id !== event.pointerId) return;
-  if (drag.moved) {
+  if (drag.moved && !inspected) {
     const dx = event.clientX - drag.x;
     let step = Math.round((drag.angle-targetAngle)/quarterTurn);
     if (!canceled && !step && Math.abs(dx) > 32) step = -Math.sign(dx);
     targetAngle = drag.angle;
     turn(canceled ? 0 : step);
-  } else if (!canceled) hitTest(event);
+  } else if (!drag.moved && !canceled) {
+    hitTest(event);
+  }
   drag = null;
   canvas.classList.remove('dragging');
 }
 canvas.addEventListener('pointerup', event => stopDrag(event,false));
 canvas.addEventListener('pointercancel', event => stopDrag(event,true));
-function hitTest(event) {
-  if (event.isTrusted) playEffect('tap');
-  if (inspected) {
-    closeInspect();
-    return;
-  }
-  const rect = canvas.getBoundingClientRect();
-  cursor.set((event.clientX-rect.left)/rect.width*2-1, -(event.clientY-rect.top)/rect.height*2+1);
-  ray.setFromCamera(cursor, camera);
-  const meshes = [];
-  room.traverseVisible(object => { if (object.isMesh && !object.userData.ignoreHit) meshes.push(object); });
-  const [hit] = ray.intersectObjects(meshes,false);
-  for (let object = hit?.object; object && object !== room; object = object.parent) {
-    if (object.userData.station) {
-      selectStation(object.userData.station);
-      return;
-    }
-  }
+canvas.addEventListener('lostpointercapture', event => {
+  if (drag?.id === event.pointerId || fingers.has(event.pointerId)) stopDrag(event,true);
+});
+function controlButton(label,run) {
+  const button = document.createElement('button');
+  button.className = 'keyboard-target';
+  button.type = 'button';
+  button.hidden = true;
+  button.textContent = typeof label === 'function' ? label() : label;
+  button.onclick = run;
+  byId('keyboardTargets').append(button);
+  return button;
 }
-
+function bindControl(node,station,label,run,enabled = () => true) {
+  const control = {node,station,label,run,enabled,button:controlButton(label,() => {
+    if (inspected === station && enabled()) run();
+  })};
+  node.userData.control = control;
+  objectControls.push(control);
+}
+const hitMaterial = new THREE.MeshBasicMaterial({visible:false});
+function controlBox(parent,station,position,size,label,run,enabled) {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size),hitMaterial);
+  mesh.position.set(...position);
+  mesh.userData.hitOnly = true;
+  groups[parent].add(mesh);
+  bindControl(mesh,station,label,run,enabled);
+}
+function pickFrom(x,y) {
+  const rect = canvas.getBoundingClientRect();
+  cursor.set((x-rect.left)/rect.width*2-1,-(y-rect.top)/rect.height*2+1);
+  ray.setFromCamera(cursor,camera);
+  const meshes = [];
+  room.traverseVisible(node => {
+    if (!node.isMesh || node.userData.ignoreHit) return;
+    const control = node.userData.control;
+    if (node.userData.hitOnly && (control.station !== inspected || !control.enabled())) return;
+    meshes.push(node);
+  });
+  const [hit] = ray.intersectObjects(meshes,false);
+  for (let node = hit?.object; node && node !== room; node = node.parent) {
+    const control = node.userData.control;
+    if (inspected && control?.station === inspected && control.enabled()) return control;
+    if (!inspected && node.userData.station) return node.userData.station;
+  }
+  return null;
+}
+function hitTest(event) {
+  const hit = pickFrom(event.clientX,event.clientY);
+  if (!hit) return;
+  if (event.isTrusted) playEffect('tap');
+  if (typeof hit === 'string') inspect(hit);
+  else hit.run();
+}
 function makeKeyboardTargets() {
   for (const [id, info] of Object.entries(stations)) {
-    const button = document.createElement('button');
-    button.className = 'keyboard-target';
-    button.type = 'button';
-    button.textContent = 'Осмотреть · ' + info[0];
-    button.onclick = () => selectStation(id);
-    byId('keyboardTargets').append(button);
-    keyboardTargets[id] = button;
+    keyboardTargets[id] = controlButton('Осмотреть · '+info[0],() => {
+      inspect(id);
+      byId('close').focus({preventScroll:true});
+    });
   }
 }
+function positionButton(button) {
+  point.project(camera);
+  button.style.left = THREE.MathUtils.clamp((point.x*.5+.5)*100,9,91)+'%';
+  button.style.top = THREE.MathUtils.clamp((-point.y*.5+.5)*100,11,91)+'%';
+}
+const controlBounds = new THREE.Box3();
 function positionKeyboardTargets() {
   for (const [id, info] of Object.entries(stations)) {
     const button = keyboardTargets[id];
     button.hidden = Boolean(inspected || (info[2] && !wallVisible(info[2], angle)));
+    if (!button.hidden) {
+      point.copy(focusPositions[id]);
+      positionButton(button);
+    }
+  }
+  for (const control of objectControls) {
+    const {button,node,label} = control;
+    button.hidden = control.station !== inspected || !control.enabled();
     if (button.hidden) continue;
-    point.copy(focusPositions[id]).project(camera);
-    button.style.left = (point.x*.5+.5)*100+'%';
-    button.style.top = (-point.y*.5+.5)*100+'%';
+    if (typeof label === 'function') button.textContent = label();
+    controlBounds.setFromObject(node).getCenter(point);
+    positionButton(button);
   }
 }
 
@@ -889,6 +905,17 @@ function printLine(ctx, chars, x, y, size, ink) {
   ctx.fillStyle = ink;
   ctx.fillText(chars,x,y);
 }
+function paperTexture(title,lines) {
+  return canvasTexture(720,440,(ctx,w,h) => {
+    ctx.fillStyle = '#e0cba0';
+    ctx.fillRect(0,0,w,h);
+    ctx.strokeStyle = '#80694b';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(16,16,w-32,h-32);
+    printLine(ctx,title,w/2,80,40,'#654e36');
+    lines.forEach((line,i) => printLine(ctx,line,w/2,151+i*62,42,'#303a3a'));
+  }).texture;
+}
 function pivotAt(group, position) {
   const pivot = new THREE.Group();
   pivot.position.set(...position);
@@ -917,15 +944,18 @@ function fit() {
 let previousTime = 0;
 let firstFrame = true;
 const focusTarget = new THREE.Vector3();
-const cameraSide = new THREE.Vector3();
-const cameraUp = new THREE.Vector3();
+const closeAngles = {north:.19,west:Math.PI/2-.20,south:Math.PI+.19,east:-Math.PI/2+.19};
 function animate(time = performance.now()) {
   requestAnimationFrame(animate);
   if (!room) return;
   const dt = Math.min(140,time - previousTime);
   previousTime = time;
   const ease = firstFrame || reducedMotion ? 1 : 1 - Math.exp(-dt / 105);
-  const angleMoved = approach(windowState,'angle',targetAngle,drag?.moved ? Math.max(.36,ease) : ease);
+  const wall = inspected && stations[inspected][2];
+  const desired = inspected ? (inspectionAngles[inspected] ?? closeAngles[wall] ?? targetAngle) : targetAngle;
+  const difference = desired-windowState.angle;
+  const nearAngle = windowState.angle + Math.atan2(Math.sin(difference),Math.cos(difference));
+  const angleMoved = approach(windowState,'angle',nearAngle,drag?.moved ? Math.max(.36,ease) : ease);
   angle = windowState.angle;
   for (const [wall, names] of Object.entries(rotatedSurfaces)) {
     const show = wallVisible(wall,angle);
@@ -935,23 +965,13 @@ function animate(time = performance.now()) {
   updateModels(ease);
   const mobile = stage.clientWidth <= 760;
   focusTarget.set(0,mobile ? 1.12 : 1.32,0);
-  cameraSide.set(Math.cos(angle),0,-Math.sin(angle));
   const radius = 11.5;
-  orbit.set(Math.sin(angle)*radius,8.5,Math.cos(angle)*radius);
+  orbit.set(Math.sin(angle)*radius,inspected ? (inspectionElevations[inspected] ?? 4.9) : 8.5,Math.cos(angle)*radius);
   let zoom = Math.max(4.06,4.95/aspect);
   if (inspected) {
     focusTarget.copy(focusPositions[inspected]);
-    if (mobile) {
-      const [radiusX,radiusY] = inspectionSizes[inspected] ?? [1.12,.64];
-      const available = THREE.MathUtils.clamp(panel.offsetTop - 8,sceneHeight*.23,sceneHeight);
-      const center = available*.51;
-      zoom = Math.max(radiusX/aspect,radiusY*sceneHeight/available);
-      cameraUp.crossVectors(orbit,cameraSide).normalize();
-      focusTarget.addScaledVector(cameraUp,(2*center/sceneHeight - 1)*zoom);
-    } else {
-      focusTarget.addScaledVector(cameraSide,Math.min(1.05,aspect*.63));
-      zoom = 1.98;
-    }
+    const [radiusX,radiusY] = inspectionSizes[inspected] ?? [1.12,.64];
+    zoom = Math.max(radiusX/aspect,radiusY) * (mobile ? 1 : 1.15);
   }
   const focusMoved = orthoAim.distanceToSquared(focusTarget) > .000001;
   const zoomMoved = !isNear(halfHeight,zoom);
@@ -1043,6 +1063,7 @@ async function setup() {
     });
     prepareModels();
     makeKeyboardTargets();
+    prepareControls();
     Campaign.storeVisit(roomId);
     update();
     if (replay) {

@@ -7,8 +7,6 @@ const SOUND_FILES = {"tap-a": "assets/sounds/tap-a.wav", "tap-b": "assets/sounds
 const byId = id => document.getElementById(id);
 const canvas = byId('scene');
 const stage = byId('stage');
-const panel = byId('inspect');
-const body = byId('panelBody');
 const modal = byId('modal');
 const views = ['Северо-запад', 'Северо-восток', 'Юго-восток', 'Юго-запад'];
 
@@ -94,14 +92,18 @@ const inventory = {
   key: ['Ключ','exit','won'],
 };
 const inspectionSizes = {
-  bench:[1.31,.53], journal:[.63,.40], pump:[1.00,.80], tank:[.69,.75], exit:[1.02,1.10],
+  bench:[.91,.54], journal:[.39,.32], pump:[.96,.79], tank:[.57,.79], exit:[.83,1.23],
 };
+const inspectionAngles = {journal:.09};
+const inspectionElevations = {bench:12,journal:23,pump:3.1,tank:8.7,exit:4.7};
+const journalLines = ['Ключ на поплавке.','Пусти воду через щит —','он поднимется к краю бака.'];
+const inspectionClues = {journal:() => journalLines.join(' ')};
 const stations = {
-  bench:['Стол для рассады',[1.34,.84,-1.43],'north',['bench','drawer','tray','elbow'],0],
-  journal:['Журнал садовника',[1.51,1.12,-2.02],'north',['journal'],0],
-  pump:['Щит полива',[-2.65,1.78,-.70],'west',['pump'],0],
-  tank:['Поплавковый бак',[.81,1.23,2.12],'south',['tank','float','key'],3],
-  exit:['Выход',[2.84,1.21,.012],'east',['exitFrame','exit'],1],
+  bench:['Стол для рассады',[1.34,.87,-1.16],'north',['bench','drawer','tray','elbow']],
+  journal:['Журнал садовника',[1.51,1.12,-2.02],'north',['journal']],
+  pump:['Щит полива',[-2.65,1.78,-.70],'west',['pump']],
+  tank:['Поплавковый бак',[.81,1.07,2.12],'south',['tank','float','key']],
+  exit:['Выход',[2.84,1.4,-.54],'east',['exitFrame','exit']],
 };
 const rotatedSurfaces = {
   north:['north','bench','journal','drawer','tray','elbow'],
@@ -144,94 +146,6 @@ function resolvePuzzles() {
   if (game.waterOn || !connectedPath().length) return false;
   game.waterOn = true;
   return true;
-}
-function drawPipeBoard() {
-  const board = document.createElement('div');
-  const flowing = game.waterOn ? connectedPath() : [];
-  board.className = 'pipe-board';
-  board.setAttribute('role','group');
-  board.setAttribute('aria-label','Соединения труб');
-  pipes.forEach((ports,index) => {
-    const empty = index === 4 && !game.elbowIn;
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'pipe-tile' + (empty ? ' empty' : '') + (flowing.includes(index) ? ' wet' : '');
-    button.disabled = (empty && !held('elbow')) || game.waterOn;
-    const piece = document.createElement('span');
-    piece.className = 'pipe-piece';
-    function refresh() {
-      piece.style.setProperty('--rotation',(game.pipes[index]*90)+'deg');
-      const location = 'Ряд '+(Math.floor(index/3)+1)+', секция '+(index%3+1);
-      button.setAttribute('aria-label',empty ? location+' · пустое гнездо' :
-        location+' · выходы '+ends(index).map(i=>names[i]).join(' и '));
-    }
-    if (empty) {
-      button.textContent = '—';
-      button.onclick = () => put('elbow');
-    } else {
-      for (const port of ports) {
-        const pipe = document.createElement('i');
-        pipe.className = 'pipe-arm';
-        pipe.style.setProperty('--bearing',(port*90-90)+'deg');
-        piece.append(pipe);
-      }
-      button.append(piece);
-      button.onclick = () => {
-        game.pipes[index] = (game.pipes[index]+1)%4;
-        refresh();
-        puzzleChanged(paintPipeBoard);
-      };
-    }
-    refresh();
-    board.append(button);
-  });
-  const diagram = document.createElement('div');
-  diagram.className = 'pipe-diagram';
-  const entry = document.createElement('span');
-  entry.textContent = 'Вход';
-  const exit = document.createElement('span');
-  exit.textContent = 'Выход';
-  diagram.append(entry,board,exit);
-  body.append(diagram);
-}
-
-function renderPanel() {
-  byId('panelTitle').textContent = stations[inspected][0];
-  body.replaceChildren();
-  switch (inspected) {
-    case 'bench':
-      if (!game.drawer) {
-        addActions(soundAction('Выдвинуть ящик',() => {game.drawer = true; update();},'drawer'));
-      } else if (!game.trayMoved) {
-        addActions(action('Приподнять лоток',() => {game.trayMoved = true; update();}));
-      } else if (!game.elbowFound) {
-        addActions(action('Взять медное колено',() => take('elbow')));
-      } else {
-        paragraph('Семена');
-      }
-      break;
-    case 'journal': {
-      const note = document.createElement('div');
-      note.className = 'journal';
-      note.textContent = '«Ключ на поплавке. Когда вода пойдёт через щит полива, он поднимется к краю бака».';
-      body.append(note);
-      break;
-    }
-    case 'pump':
-      drawPipeBoard();
-      if (game.waterOn) addActions(action('Осмотреть бак',() => inspect('tank'),true));
-      else if (held('elbow')) addActions(action('Вставить колено',() => put('elbow')));
-      break;
-    case 'tank':
-      if (game.waterOn && !game.keyFound) addActions(action('Взять ключ',() => take('key')));
-      else paragraph(game.keyFound ? 'Пусто' : 'Ключ на дне');
-      break;
-    case 'exit':
-      if (held('key')) addActions(action('Отпереть дверь',() => put('key')));
-      else if (game.won) addActions(action('Посмотреть финал',showVictory,true));
-      else paragraph('Заперто');
-      break;
-  }
 }
 function getHints() {
   return [
@@ -350,6 +264,11 @@ function prepareModels() {
   plaque('exit',[2.968,1.936,-.626],1.33,1.64,-Math.PI/2,frost);
   const outside = plaque('east',[3.43,1.46,-.626],1.71,2.8,-Math.PI/2,frost);
   outside.userData.ignoreHit = true;
+  const book = new THREE.Mesh(new THREE.PlaneGeometry(.52,.38),
+    new THREE.MeshBasicMaterial({map:paperTexture('ЖУРНАЛ САДОВНИКА',journalLines)}));
+  book.position.set(1.522,1.136,-2.031);
+  book.rotation.set(-Math.PI/2,0,-.18);
+  groups.journal.add(book);
   pipeArt = canvasTexture(294,294,()=>{});
   plaque('pump',[-2.650,1.8,-.70],1.14,1.13,Math.PI/2,pipeArt.texture);
   const plate = canvasTexture(330,62,(ctx,w,h) => printLine(ctx,'ЩИТ ПОЛИВА',w*.5,h*.53,41,'#363934'));
@@ -365,6 +284,7 @@ function prepareModels() {
   groups.tank.add(glass);
   glass.renderOrder = 4;
   water.renderOrder = 2;
+  glass.userData.ignoreHit = water.userData.ignoreHit = true;
 }
 function updateRoom() {
   paintPipeBoard();
@@ -374,7 +294,8 @@ function updateModels(ease) {
   const slide = game.drawer ? .66 : 0;
   const moved = [
     approach(groups.drawer.position,'z',slide,ease),
-    approach(groups.tray.position,'y',game.trayMoved ? .18 : 0,ease),
+    approach(groups.tray.position,'y',game.trayMoved ? .15 : 0,ease),
+    approach(groups.tray.position,'x',game.trayMoved ? -.34 : 0,ease),
     approach(doorPivot.rotation,'y',game.won ? 1.48 : 0,ease),
   ].some(Boolean);
   const waterTarget = game.waterOn ? 1.22 : .29;
@@ -389,6 +310,45 @@ function updateModels(ease) {
   groups.tray.visible &&= game.drawer;
   groups.elbow.visible &&= game.drawer && !game.elbowFound;
   groups.key.visible &&= !game.keyFound;
+}
+
+function prepareControls() {
+  bindControl(groups.drawer,'bench','Выдвинуть ящик',() => {
+    game.drawer = true;
+    playEffect('drawer');
+    update();
+  },() => !game.drawer);
+  bindControl(groups.tray,'bench','Отодвинуть лоток',() => {game.trayMoved = true; update();},
+    () => game.drawer && !game.trayMoved);
+  controlBox('elbow','bench',[1.35,.956,-1.84],[.28,.08,.28],'Взять медное колено',() => take('elbow'),
+    () => game.drawer && game.trayMoved && !game.elbowFound);
+
+  pipes.forEach((_,i) => {
+    const col = i%3;
+    const row = Math.floor(i/3);
+    const plate = [-2.632,1.8 +(1-row)*1.13/3,-.70 +(1-col)*1.14/3];
+    controlBox('pump','pump',plate,[.034,.365,.365],() =>
+      i===4 && !game.elbowIn ? 'Вставить колено' :
+        'Секция '+(i+1)+': '+ends(i).map(port => names[port]).join(' и '),() => {
+          if (i===4 && !game.elbowIn) useAt('elbow');
+          else {
+            game.pipes[i] = (game.pipes[i]+1)%4;
+            puzzleChanged(paintPipeBoard);
+          }
+        },() => !game.waterOn && (i!==4 || game.elbowIn || held('elbow')));
+  });
+  [['ВХОД',2.175,-.06],['ВЫХОД',1.425,-1.34]].forEach(([text,y,z]) => {
+    const label = canvasTexture(130,100,(ctx,w,h) => {
+      ctx.fillStyle = '#b99161';
+      ctx.fillRect(0,0,w,h);
+      printLine(ctx,text,w/2,h/2,29,'#25322d');
+    });
+    plaque('pump',[-2.675,y,z],.18,.09,Math.PI/2,label.texture);
+  });
+  controlBox('key','tank',[.81,.59,2.105],[.32,.08,.23],'Взять ключ',() => take('key'),
+    () => game.waterOn && waterHeight>1.17 && !game.keyFound);
+  controlBox('exit','exit',[2.783,1.21,.015],[.10,.32,.29],'Применить ключ',() => useAt('key'),() => held('key'));
+  bindControl(groups.exit,'exit','Посмотреть финал',showVictory,() => game.won);
 }
 
 const roomId = document.body.dataset.room;
@@ -424,13 +384,11 @@ function put(item) {
   if (outcome === 'won') {
     Campaign.storeVisit(roomId,true);
     playEffect('door');
-    closeInspect();
     setTimeout(showVictory,reducedMotion ? 0 : 700);
   }
 }
-function selectStation(id) {
-  inspect(id);
-  if (canUse(selected,id)) put(selected);
+function useAt(item) {
+  if (!selected || selected === item) put(item);
 }
 function puzzleChanged(repaint) {
   if (resolvePuzzles()) {
@@ -451,22 +409,6 @@ function action(label, run, secondary = false) {
   button.onclick = run;
   return button;
 }
-function soundAction(label,run,effect) {
-  const button = action(label,run);
-  button.dataset.effect = effect;
-  return button;
-}
-function addActions(...buttons) {
-  const row = document.createElement('div');
-  row.className = 'actions';
-  row.append(...buttons);
-  body.append(row);
-}
-function paragraph(text) {
-  const p = document.createElement('p');
-  p.textContent = text;
-  body.append(p);
-}
 function renderInventory() {
   const row = byId('items');
   const focusedItem = document.activeElement?.dataset.item;
@@ -484,12 +426,7 @@ function renderInventory() {
     title.textContent = inventory[item][0];
     button.append(shape,title);
     button.onclick = () => {
-      if (canUse(item,inspected)) {
-        put(item);
-        return;
-      }
       selected = selected === item ? '' : item;
-      if (selected && inspected) closeInspect();
       renderInventory();
     };
     return button;
@@ -503,11 +440,6 @@ function update() {
   resolvePuzzles();
   save();
   renderInventory();
-  if (inspected) {
-    const hadFocus = body.contains(document.activeElement);
-    renderPanel();
-    if (hadFocus) (body.querySelector('button:enabled') || panel).focus({preventScroll:true});
-  }
   if (room) updateRoom();
 }
 function take(item) {
@@ -516,25 +448,23 @@ function take(item) {
 }
 function inspect(id) {
   if (!room) return;
-  const wall = stations[id][2];
-  if (wall && !wallVisible(wall, targetAngle)) {
-    const difference = stations[id][4] - game.view;
-    turn(((difference + 6) % 4) - 2, false);
-  }
   inspected = id;
   needsShadow = true;
   visitStarted = true;
-  panel.hidden = false;
+  byId('close').hidden = false;
+  byId('left').disabled = byId('right').disabled = true;
+  const clue = inspectionClues[id]?.();
+  byId('inspectionName').textContent = clue ? stations[id][0]+'. '+clue : stations[id][0];
   stage.classList.add('inspecting');
   byId('intro').hidden = true;
-  renderPanel();
-  panel.focus({preventScroll:true});
 }
 function closeInspect(restoreFocus = false) {
   const previous = inspected;
   inspected = '';
   needsShadow = true;
-  panel.hidden = true;
+  byId('close').hidden = true;
+  byId('left').disabled = byId('right').disabled = false;
+  byId('inspectionName').textContent = '';
   stage.classList.remove('inspecting');
   if (restoreFocus && keyboardTargets[previous]) {
     keyboardTargets[previous].hidden = false;
@@ -606,6 +536,8 @@ let targetAngle = angle;
 let room;
 let renderer;
 let drag;
+const fingers = new Map();
+let pinch = null;
 let needsShadow = true;
 let aspect = 1;
 let halfHeight = 4.6;
@@ -619,6 +551,7 @@ const ray = new THREE.Raycaster();
 const cursor = new THREE.Vector2();
 const groups = {};
 const keyboardTargets = {};
+const objectControls = [];
 const rotationNormals = {north:[0,-1],south:[0,1],west:[-1,0],east:[1,0]};
 const focusPositions = Object.fromEntries(Object.entries(stations).map(([id, info]) => [id, new THREE.Vector3(...info[1])]));
 const isNear = (a,b) => Math.abs(a-b) < .001;
@@ -627,8 +560,8 @@ function wallVisible(wall, viewAngle) {
   const [x,z] = rotationNormals[wall];
   return Math.sin(viewAngle)*x + Math.cos(viewAngle)*z < .11;
 }
-function turn(step, close = true) {
-  if (close) closeInspect();
+function turn(step) {
+  if (inspected) return;
   targetAngle -= step*quarterTurn;
   game.view = ((game.view+step)%4+4)%4;
   byId('angleLabel').textContent = views[game.view];
@@ -643,74 +576,152 @@ document.addEventListener('keydown', event => {
   if (event.key === 'ArrowLeft') turn(-1);
   if (event.key === 'ArrowRight') turn(1);
 });
+function fingerDistance() {
+  const [a,b] = fingers.values();
+  return Math.hypot(a.x-b.x,a.y-b.y);
+}
 canvas.addEventListener('pointerdown', event => {
-  if (event.button !== 0 || drag || !room) return;
-  drag = {id:event.pointerId, x:event.clientX, angle:targetAngle, moved:false};
+  if (event.button !== 0 || !room) return;
   canvas.setPointerCapture(event.pointerId);
+  if (event.pointerType === 'touch') {
+    fingers.set(event.pointerId,{x:event.clientX,y:event.clientY});
+    if (fingers.size === 2) {
+      pinch = {distance:fingerDistance(), closes:Boolean(inspected)};
+      if (drag?.moved) targetAngle = drag.angle;
+      drag = null;
+      canvas.classList.remove('dragging');
+    }
+    if (pinch) return;
+  }
+  if (drag) return;
+  drag = {id:event.pointerId,x:event.clientX,y:event.clientY,angle:targetAngle,moved:false};
 });
 canvas.addEventListener('pointermove', event => {
+  const finger = fingers.get(event.pointerId);
+  if (finger) {
+    finger.x = event.clientX;
+    finger.y = event.clientY;
+  }
+  if (pinch) {
+    if (pinch.closes && fingers.size === 2 && fingerDistance() < pinch.distance*.77) {
+      pinch.closes = false;
+      closeInspect();
+    }
+    return;
+  }
   if (drag?.id !== event.pointerId) return;
   const dx = event.clientX - drag.x;
-  if (Math.abs(dx) > 6 && !drag.moved) {
-    drag.moved = true;
-    closeInspect();
+  if (Math.hypot(dx,event.clientY-drag.y) > 7) drag.moved = true;
+  if (drag.moved && !inspected) {
     canvas.classList.add('dragging');
+    targetAngle = drag.angle + dx*.010;
   }
-  if (drag.moved) targetAngle = drag.angle + dx*.010;
 });
 function stopDrag(event, canceled) {
+  fingers.delete(event.pointerId);
+  if (pinch) {
+    if (fingers.size === 0) pinch = null;
+    return;
+  }
   if (drag?.id !== event.pointerId) return;
-  if (drag.moved) {
+  if (drag.moved && !inspected) {
     const dx = event.clientX - drag.x;
     let step = Math.round((drag.angle-targetAngle)/quarterTurn);
     if (!canceled && !step && Math.abs(dx) > 32) step = -Math.sign(dx);
     targetAngle = drag.angle;
     turn(canceled ? 0 : step);
-  } else if (!canceled) hitTest(event);
+  } else if (!drag.moved && !canceled) {
+    hitTest(event);
+  }
   drag = null;
   canvas.classList.remove('dragging');
 }
 canvas.addEventListener('pointerup', event => stopDrag(event,false));
 canvas.addEventListener('pointercancel', event => stopDrag(event,true));
-function hitTest(event) {
-  if (event.isTrusted) playEffect('tap');
-  if (inspected) {
-    closeInspect();
-    return;
-  }
-  const rect = canvas.getBoundingClientRect();
-  cursor.set((event.clientX-rect.left)/rect.width*2-1, -(event.clientY-rect.top)/rect.height*2+1);
-  ray.setFromCamera(cursor, camera);
-  const meshes = [];
-  room.traverseVisible(object => { if (object.isMesh && !object.userData.ignoreHit) meshes.push(object); });
-  const [hit] = ray.intersectObjects(meshes,false);
-  for (let object = hit?.object; object && object !== room; object = object.parent) {
-    if (object.userData.station) {
-      selectStation(object.userData.station);
-      return;
-    }
-  }
+canvas.addEventListener('lostpointercapture', event => {
+  if (drag?.id === event.pointerId || fingers.has(event.pointerId)) stopDrag(event,true);
+});
+function controlButton(label,run) {
+  const button = document.createElement('button');
+  button.className = 'keyboard-target';
+  button.type = 'button';
+  button.hidden = true;
+  button.textContent = typeof label === 'function' ? label() : label;
+  button.onclick = run;
+  byId('keyboardTargets').append(button);
+  return button;
 }
-
+function bindControl(node,station,label,run,enabled = () => true) {
+  const control = {node,station,label,run,enabled,button:controlButton(label,() => {
+    if (inspected === station && enabled()) run();
+  })};
+  node.userData.control = control;
+  objectControls.push(control);
+}
+const hitMaterial = new THREE.MeshBasicMaterial({visible:false});
+function controlBox(parent,station,position,size,label,run,enabled) {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size),hitMaterial);
+  mesh.position.set(...position);
+  mesh.userData.hitOnly = true;
+  groups[parent].add(mesh);
+  bindControl(mesh,station,label,run,enabled);
+}
+function pickFrom(x,y) {
+  const rect = canvas.getBoundingClientRect();
+  cursor.set((x-rect.left)/rect.width*2-1,-(y-rect.top)/rect.height*2+1);
+  ray.setFromCamera(cursor,camera);
+  const meshes = [];
+  room.traverseVisible(node => {
+    if (!node.isMesh || node.userData.ignoreHit) return;
+    const control = node.userData.control;
+    if (node.userData.hitOnly && (control.station !== inspected || !control.enabled())) return;
+    meshes.push(node);
+  });
+  const [hit] = ray.intersectObjects(meshes,false);
+  for (let node = hit?.object; node && node !== room; node = node.parent) {
+    const control = node.userData.control;
+    if (inspected && control?.station === inspected && control.enabled()) return control;
+    if (!inspected && node.userData.station) return node.userData.station;
+  }
+  return null;
+}
+function hitTest(event) {
+  const hit = pickFrom(event.clientX,event.clientY);
+  if (!hit) return;
+  if (event.isTrusted) playEffect('tap');
+  if (typeof hit === 'string') inspect(hit);
+  else hit.run();
+}
 function makeKeyboardTargets() {
   for (const [id, info] of Object.entries(stations)) {
-    const button = document.createElement('button');
-    button.className = 'keyboard-target';
-    button.type = 'button';
-    button.textContent = 'Осмотреть · ' + info[0];
-    button.onclick = () => selectStation(id);
-    byId('keyboardTargets').append(button);
-    keyboardTargets[id] = button;
+    keyboardTargets[id] = controlButton('Осмотреть · '+info[0],() => {
+      inspect(id);
+      byId('close').focus({preventScroll:true});
+    });
   }
 }
+function positionButton(button) {
+  point.project(camera);
+  button.style.left = THREE.MathUtils.clamp((point.x*.5+.5)*100,9,91)+'%';
+  button.style.top = THREE.MathUtils.clamp((-point.y*.5+.5)*100,11,91)+'%';
+}
+const controlBounds = new THREE.Box3();
 function positionKeyboardTargets() {
   for (const [id, info] of Object.entries(stations)) {
     const button = keyboardTargets[id];
     button.hidden = Boolean(inspected || (info[2] && !wallVisible(info[2], angle)));
+    if (!button.hidden) {
+      point.copy(focusPositions[id]);
+      positionButton(button);
+    }
+  }
+  for (const control of objectControls) {
+    const {button,node,label} = control;
+    button.hidden = control.station !== inspected || !control.enabled();
     if (button.hidden) continue;
-    point.copy(focusPositions[id]).project(camera);
-    button.style.left = (point.x*.5+.5)*100+'%';
-    button.style.top = (-point.y*.5+.5)*100+'%';
+    if (typeof label === 'function') button.textContent = label();
+    controlBounds.setFromObject(node).getCenter(point);
+    positionButton(button);
   }
 }
 
@@ -741,6 +752,17 @@ function printLine(ctx, chars, x, y, size, ink) {
   ctx.fillStyle = ink;
   ctx.fillText(chars,x,y);
 }
+function paperTexture(title,lines) {
+  return canvasTexture(720,440,(ctx,w,h) => {
+    ctx.fillStyle = '#e0cba0';
+    ctx.fillRect(0,0,w,h);
+    ctx.strokeStyle = '#80694b';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(16,16,w-32,h-32);
+    printLine(ctx,title,w/2,80,40,'#654e36');
+    lines.forEach((line,i) => printLine(ctx,line,w/2,151+i*62,42,'#303a3a'));
+  }).texture;
+}
 function pivotAt(group, position) {
   const pivot = new THREE.Group();
   pivot.position.set(...position);
@@ -769,15 +791,18 @@ function fit() {
 let previousTime = 0;
 let firstFrame = true;
 const focusTarget = new THREE.Vector3();
-const cameraSide = new THREE.Vector3();
-const cameraUp = new THREE.Vector3();
+const closeAngles = {north:.19,west:Math.PI/2-.20,south:Math.PI+.19,east:-Math.PI/2+.19};
 function animate(time = performance.now()) {
   requestAnimationFrame(animate);
   if (!room) return;
   const dt = Math.min(140,time - previousTime);
   previousTime = time;
   const ease = firstFrame || reducedMotion ? 1 : 1 - Math.exp(-dt / 105);
-  const angleMoved = approach(windowState,'angle',targetAngle,drag?.moved ? Math.max(.36,ease) : ease);
+  const wall = inspected && stations[inspected][2];
+  const desired = inspected ? (inspectionAngles[inspected] ?? closeAngles[wall] ?? targetAngle) : targetAngle;
+  const difference = desired-windowState.angle;
+  const nearAngle = windowState.angle + Math.atan2(Math.sin(difference),Math.cos(difference));
+  const angleMoved = approach(windowState,'angle',nearAngle,drag?.moved ? Math.max(.36,ease) : ease);
   angle = windowState.angle;
   for (const [wall, names] of Object.entries(rotatedSurfaces)) {
     const show = wallVisible(wall,angle);
@@ -787,23 +812,13 @@ function animate(time = performance.now()) {
   updateModels(ease);
   const mobile = stage.clientWidth <= 760;
   focusTarget.set(0,mobile ? 1.12 : 1.32,0);
-  cameraSide.set(Math.cos(angle),0,-Math.sin(angle));
   const radius = 11.5;
-  orbit.set(Math.sin(angle)*radius,8.5,Math.cos(angle)*radius);
+  orbit.set(Math.sin(angle)*radius,inspected ? (inspectionElevations[inspected] ?? 4.9) : 8.5,Math.cos(angle)*radius);
   let zoom = Math.max(4.06,4.95/aspect);
   if (inspected) {
     focusTarget.copy(focusPositions[inspected]);
-    if (mobile) {
-      const [radiusX,radiusY] = inspectionSizes[inspected] ?? [1.12,.64];
-      const available = THREE.MathUtils.clamp(panel.offsetTop - 8,sceneHeight*.23,sceneHeight);
-      const center = available*.51;
-      zoom = Math.max(radiusX/aspect,radiusY*sceneHeight/available);
-      cameraUp.crossVectors(orbit,cameraSide).normalize();
-      focusTarget.addScaledVector(cameraUp,(2*center/sceneHeight - 1)*zoom);
-    } else {
-      focusTarget.addScaledVector(cameraSide,Math.min(1.05,aspect*.63));
-      zoom = 1.98;
-    }
+    const [radiusX,radiusY] = inspectionSizes[inspected] ?? [1.12,.64];
+    zoom = Math.max(radiusX/aspect,radiusY) * (mobile ? 1 : 1.15);
   }
   const focusMoved = orthoAim.distanceToSquared(focusTarget) > .000001;
   const zoomMoved = !isNear(halfHeight,zoom);
@@ -895,6 +910,7 @@ async function setup() {
     });
     prepareModels();
     makeKeyboardTargets();
+    prepareControls();
     Campaign.storeVisit(roomId);
     update();
     if (replay) {

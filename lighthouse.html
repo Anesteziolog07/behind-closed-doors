@@ -39,10 +39,8 @@
     <section id="intro" class="intro" aria-label="Цель игры">
       <p>Ночью шторм погасил огонь Северного маяка. Ты заперт в мастерской смотрителя.</p>
     </section>
-    <section id="inspect" class="panel" aria-label="Осмотр предмета" tabindex="-1" hidden>
-      <div class="panel-head"><h2 id="panelTitle"></h2><button id="close" class="utility square" type="button" title="Вернуться в комнату" aria-label="Вернуться в комнату">×</button></div>
-      <div id="panelBody" class="panel-body"></div>
-    </section>
+    <button id="close" class="utility back-inspect" type="button" aria-label="Назад к обзору комнаты" hidden><span aria-hidden="true">‹</span> Назад</button>
+    <p id="inspectionName" class="visually-hidden" aria-live="polite"></p>
   </div>
   <footer class="bottom">
     <section class="inventory" aria-labelledby="inventoryTitle">
