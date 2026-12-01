@@ -99,6 +99,11 @@ const inventory = {
   lens: ['Линза','projector','lensIn'],
   key: ['Ключ','exit','won'],
 };
+const inspectionSizes = {
+  desk:[1.35,.55], chart:[1.10,.54], porthole:[1.02,.74],
+  cabinet:[.98,.70], projector:[.72,.59], screen:[1.19,.66],
+  case:[1.03,.51], exit:[.93,1.13], lamp:[.60,.53], radio:[.58,.36], bell:[.49,.34],
+};
 const stations = {
   desk: ['Верстак', [1.34,.79,-1.30], 'north', ['desk','drawer','disk'], 0],
   chart: ['Карта бакенов', [.94,2.13,-2.47], 'north', ['chart'], 0],
@@ -114,7 +119,7 @@ const stations = {
 };
 const newGame = () => ({
   drawer:false, diskFound:false, cabinet:false, lensFound:false, diskIn:false, lensIn:false,
-  lit:false, lampOff:false, radioOn:false, chest:false, keyFound:false, won:false, digits:[0,0,0], marks:[0,0,0], view:0,
+  lit:false, lampOff:false, curtainsClosed:false, radioOn:false, chest:false, keyFound:false, won:false, digits:[0,0,0], marks:[0,0,0], view:0,
 });
 const storageKey = 'lighthouse-last-signal-v1';
 function resolvePuzzles() {
@@ -189,13 +194,10 @@ function renderPanel() {
       break;
     }
     case 'porthole':
-      if (COAST) {
-        const image = new Image();
-        image.className = 'window-photo';
-        image.src = COAST;
-        image.alt = 'Камни и море за иллюминатором';
-        body.append(image);
-      }
+      addActions(action(game.curtainsClosed ? 'Раздвинуть шторки' : 'Задвинуть шторки', () => {
+        game.curtainsClosed = !game.curtainsClosed;
+        update();
+      }));
       break;
     case 'cabinet':
       if (!game.cabinet) {
@@ -261,7 +263,7 @@ function renderPanel() {
 }
 function showVictory() {
   if (!game.won) return;
-  showModal('Ты выбрался', '', [
+  showModal('Ты выбрался', 'Огонь снова виден с моря. На берегу, у оранжереи, вспыхивает ответный огонёк.', [
     action('Остаться в комнате', () => modal.close(), true),
     action('Выбрать комнату', openRooms),
     action('Сыграть ещё раз', reset, true),
@@ -395,6 +397,10 @@ let cabinetPivot;
 let radioPivot;
 let lampLight;
 let lampBulb;
+let curtainLeft;
+let curtainRight;
+let outsideLight;
+let moonRay;
 let radioIndicator;
 let bellPressedUntil = 0;
 function updateRoom() {
@@ -408,9 +414,18 @@ function updateRoom() {
   needsShadow = true;
 }
 function updateModels(ease) {
-  lampLight.intensity = groups.lamp.visible && !game.lampOff ? 2.2 : 0;
+  const dark = game.lampOff;
+  lampLight.intensity = groups.lamp.visible && !dark ? 2.2 : 0;
+  const closed = game.curtainsClosed;
+  const curtainWidth = closed ? .81 : .17;
   const pressed = performance.now()<bellPressedUntil;
   const moved = [
+    approach(curtainLeft.scale,'x',curtainWidth,ease),
+    approach(curtainRight.scale,'x',curtainWidth,ease),
+    approach(curtainRight.position,'x',closed ? -1.749 : -1.10,ease),
+    approach(roomLights.ambient,'intensity',dark ? .76 : 1.22,ease),
+    approach(roomLights.key,'intensity',dark ? .52 : 1.66,ease),
+    approach(roomLights.fill,'intensity',dark ? .66 : .82,ease),
     approach(groups.bellPlunger.position,'y',pressed ? -.033 : 0,Math.max(.35,ease)),
     approach(radioPivot.rotation,'x',game.radioOn ? 1.16 : 0,ease),
     approach(groups.drawer.position,'z',game.drawer ? .68 : 0,ease),
@@ -418,7 +433,11 @@ function updateModels(ease) {
     approach(lidPivot.rotation,'x',game.chest ? 1.12 : 0,ease),
     approach(cabinetPivot.rotation,'y',game.cabinet ? 1.23 : 0,ease),
   ].some(Boolean);
-  if (moved) needsShadow = true;
+  const uncovered = 1 - THREE.MathUtils.smoothstep(curtainLeft.scale.x,.17,.81);
+  const lightMoved = approach(outsideLight,'intensity',dark ? 3.65*uncovered : 0,ease);
+  moonRay.material.opacity = outsideLight.intensity*.022;
+  moonRay.visible = groups.porthole.visible && moonRay.material.opacity > .002;
+  if (moved || lightMoved) needsShadow = true;
   groups.disk.position.z = groups.drawer.position.z;
   groups.disk.visible &&= game.drawer && !game.diskFound;
   groups.lens.visible &&= game.cabinet && !game.lensFound;
@@ -457,12 +476,59 @@ function applyDeckTexture() {
     deckPiece.material.map = texture;
   }
 }
+function prepareWindow() {
+  const cloth = new THREE.MeshStandardMaterial({color:0x85705e,roughness:.94,side:THREE.DoubleSide});
+  const fabric = new THREE.PlaneGeometry(1,1.52,40,15);
+  const vertices = fabric.attributes.position;
+  for (let i=0;i<vertices.count;i++) {
+    const x = vertices.getX(i)+.5;
+    const y = vertices.getY(i);
+    const fold = Math.sin(x*Math.PI*10);
+    const hem = Math.pow(.5-y/1.52,6) * (.023+.024*fold);
+    vertices.setXYZ(i,x,y+hem,fold*(.022+.009*(.5-y/1.52)));
+  }
+  fabric.computeVertexNormals();
+  curtainLeft = new THREE.Mesh(fabric,cloth);
+  curtainRight = new THREE.Mesh(fabric,cloth);
+  curtainLeft.position.set(-2.56,2.095,-2.337);
+  curtainRight.position.set(-1.10,2.095,-2.337);
+  curtainLeft.scale.x = curtainRight.scale.x = .17;
+  groups.porthole.add(curtainLeft,curtainRight);
+
+  const brass = new THREE.MeshStandardMaterial({color:0xaf8758,metalness:.48,roughness:.42});
+  const rail = new THREE.Mesh(new THREE.CylinderGeometry(.021,.021,1.91,12),brass);
+  rail.position.set(-1.75,2.877,-2.338);
+  rail.rotation.z = Math.PI/2;
+  groups.porthole.add(rail);
+  for (const x of [-2.705,-.795]) {
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(.041,12,8),brass);
+    cap.position.copy(rail.position);
+    cap.position.x = x;
+    groups.porthole.add(cap);
+  }
+
+  const from = new THREE.Vector3(-1.70,2.09,-2.30);
+  const to = new THREE.Vector3(-.72,.035,.15);
+  outsideLight = new THREE.SpotLight(0xa6cfff,0,6.8,.29,.72,1.35);
+  outsideLight.position.copy(from);
+  outsideLight.target.position.copy(to);
+  scene.add(outsideLight,outsideLight.target);
+  const cone = new THREE.CylinderGeometry(.74,.11,from.distanceTo(to),40,1,true);
+  moonRay = new THREE.Mesh(cone,new THREE.MeshBasicMaterial({
+    color:0x8dbbfa,transparent:true,opacity:0,depthWrite:false,
+    side:THREE.FrontSide,blending:THREE.AdditiveBlending,
+  }));
+  moonRay.position.copy(from).lerp(to,.5);
+  moonRay.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),to.clone().sub(from).normalize());
+  scene.add(moonRay);
+}
 function prepareModels() {
   doorPivot = pivotAt(groups.exit,[2.94,.02,-1.44]);
   cabinetPivot = pivotAt(groups.cabinet,[-2.57,1.72,-1.17]);
   lidPivot = pivotAt(groups.caseLid,[-1.79,.79,2.48]);
   radioPivot = pivotAt(groups.radioDial,[2.57,2.23,1.91]);
   makeArt();
+  prepareWindow();
   applyDeckTexture();
   lampLight = new THREE.PointLight(0xffbe72,2.2,2.5,1.8);
   lampLight.position.set(.48,1.52,-1.98);
@@ -826,6 +892,7 @@ function approach(object,key,target,amount) {
   object[key] = reducedMotion ? target : object[key]+(target-object[key])*amount;
   return true;
 }
+let roomLights;
 let sceneWidth = 0;
 let sceneHeight = 0;
 function fit() {
@@ -842,6 +909,7 @@ let previousTime = 0;
 let firstFrame = true;
 const focusTarget = new THREE.Vector3();
 const cameraSide = new THREE.Vector3();
+const cameraUp = new THREE.Vector3();
 function animate(time = performance.now()) {
   requestAnimationFrame(animate);
   if (!room) return;
@@ -863,10 +931,18 @@ function animate(time = performance.now()) {
   orbit.set(Math.sin(angle)*radius,8.5,Math.cos(angle)*radius);
   let zoom = Math.max(4.06,4.95/aspect);
   if (inspected) {
-    focusTarget.lerp(focusPositions[inspected],mobile ? .58 : .78);
-    if (mobile) focusTarget.y -= 1.12;
-    else focusTarget.addScaledVector(cameraSide,Math.min(1.65,aspect*.86));
-    zoom = mobile ? Math.max(2.47,2.52/aspect) : 2.34;
+    focusTarget.copy(focusPositions[inspected]);
+    if (mobile) {
+      const [radiusX,radiusY] = inspectionSizes[inspected] ?? [1.12,.64];
+      const available = THREE.MathUtils.clamp(panel.offsetTop - 8,sceneHeight*.23,sceneHeight);
+      const center = available*.51;
+      zoom = Math.max(radiusX/aspect,radiusY*sceneHeight/available);
+      cameraUp.crossVectors(orbit,cameraSide).normalize();
+      focusTarget.addScaledVector(cameraUp,(2*center/sceneHeight - 1)*zoom);
+    } else {
+      focusTarget.addScaledVector(cameraSide,Math.min(1.05,aspect*.63));
+      zoom = 1.98;
+    }
   }
   const focusMoved = orthoAim.distanceToSquared(focusTarget) > .000001;
   const zoomMoved = !isNear(halfHeight,zoom);
@@ -904,7 +980,8 @@ async function setup() {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate = false;
-  scene.add(new THREE.HemisphereLight(lighting.sky,lighting.ground,1.32));
+  const ambient = new THREE.HemisphereLight(lighting.sky,lighting.ground,1.32);
+  scene.add(ambient);
   const keyLight = new THREE.DirectionalLight(lighting.sun,1.76);
   keyLight.position.set(0,7,-3);
   keyLight.castShadow = true;
@@ -918,6 +995,7 @@ async function setup() {
   const fill = new THREE.DirectionalLight(lighting.fill,.84);
   fill.position.set(-5,3,5);
   scene.add(fill);
+  roomLights = {ambient,key:keyLight,fill};
   const helper = new THREE.Mesh(new THREE.PlaneGeometry(30,30),new THREE.ShadowMaterial({opacity:.29}));
   helper.rotation.x = -Math.PI/2;
   helper.position.y = -.51;

@@ -95,6 +95,9 @@ const inventory = {
   elbow: ['Медное колено','pump','elbowIn'],
   key: ['Ключ','exit','won'],
 };
+const inspectionSizes = {
+  bench:[1.31,.53], journal:[.63,.40], pump:[1.00,.80], tank:[.69,.75], exit:[1.02,1.10],
+};
 const stations = {
   bench:['Стол для рассады',[1.34,.84,-1.43],'north',['bench','drawer','tray','elbow'],0],
   journal:['Журнал садовника',[1.51,1.12,-2.02],'north',['journal'],0],
@@ -244,7 +247,7 @@ function getHints() {
 }
 function showVictory() {
   if (!game.won) return;
-  showModal('Дверь открыта','',[
+  showModal('Дверь открыта','Полив снова работает. Весной эти саженцы помогут укрепить тропу к Северному маяку.',[
     action('Выбрать комнату',openRooms),
     action('Остаться в оранжерее',() => modal.close(),true),
     action('Сыграть ещё раз',reset,true),
@@ -741,6 +744,7 @@ function approach(object,key,target,amount) {
   object[key] = reducedMotion ? target : object[key]+(target-object[key])*amount;
   return true;
 }
+let roomLights;
 let sceneWidth = 0;
 let sceneHeight = 0;
 function fit() {
@@ -757,6 +761,7 @@ let previousTime = 0;
 let firstFrame = true;
 const focusTarget = new THREE.Vector3();
 const cameraSide = new THREE.Vector3();
+const cameraUp = new THREE.Vector3();
 function animate(time = performance.now()) {
   requestAnimationFrame(animate);
   if (!room) return;
@@ -778,10 +783,18 @@ function animate(time = performance.now()) {
   orbit.set(Math.sin(angle)*radius,8.5,Math.cos(angle)*radius);
   let zoom = Math.max(4.06,4.95/aspect);
   if (inspected) {
-    focusTarget.lerp(focusPositions[inspected],mobile ? .58 : .78);
-    if (mobile) focusTarget.y -= 1.12;
-    else focusTarget.addScaledVector(cameraSide,Math.min(1.65,aspect*.86));
-    zoom = mobile ? Math.max(2.47,2.52/aspect) : 2.34;
+    focusTarget.copy(focusPositions[inspected]);
+    if (mobile) {
+      const [radiusX,radiusY] = inspectionSizes[inspected] ?? [1.12,.64];
+      const available = THREE.MathUtils.clamp(panel.offsetTop - 8,sceneHeight*.23,sceneHeight);
+      const center = available*.51;
+      zoom = Math.max(radiusX/aspect,radiusY*sceneHeight/available);
+      cameraUp.crossVectors(orbit,cameraSide).normalize();
+      focusTarget.addScaledVector(cameraUp,(2*center/sceneHeight - 1)*zoom);
+    } else {
+      focusTarget.addScaledVector(cameraSide,Math.min(1.05,aspect*.63));
+      zoom = 1.98;
+    }
   }
   const focusMoved = orthoAim.distanceToSquared(focusTarget) > .000001;
   const zoomMoved = !isNear(halfHeight,zoom);
@@ -819,7 +832,8 @@ async function setup() {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate = false;
-  scene.add(new THREE.HemisphereLight(lighting.sky,lighting.ground,1.32));
+  const ambient = new THREE.HemisphereLight(lighting.sky,lighting.ground,1.32);
+  scene.add(ambient);
   const keyLight = new THREE.DirectionalLight(lighting.sun,1.76);
   keyLight.position.set(0,7,-3);
   keyLight.castShadow = true;
@@ -833,6 +847,7 @@ async function setup() {
   const fill = new THREE.DirectionalLight(lighting.fill,.84);
   fill.position.set(-5,3,5);
   scene.add(fill);
+  roomLights = {ambient,key:keyLight,fill};
   const helper = new THREE.Mesh(new THREE.PlaneGeometry(30,30),new THREE.ShadowMaterial({opacity:.29}));
   helper.rotation.x = -Math.PI/2;
   helper.position.y = -.51;

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="description" content="Найди выход из оранжереи.">
+<meta name="description" content="После бури дверь оранжереи заклинило. Саженцы для побережья остались без полива.">
 <title>Зимняя оранжерея — За закрытой дверью</title>
 
 <meta name="theme-color" content="#111e22">
@@ -32,11 +32,12 @@
     </nav>
   </header>
   <div class="stage" id="stage" aria-label="Трёхмерная комната">
+    <img class="landscape" src="assets/backdrop-winter.jpg" alt="" aria-hidden="true">
     <canvas id="scene" aria-hidden="true"></canvas>
     <div id="keyboardTargets" class="keyboard-targets" aria-label="Предметы в комнате"></div>
     <p id="loading" class="loading" role="status">Собираем комнату…</p>
     <section id="intro" class="intro" aria-label="Цель игры">
-      <p>Найди выход из оранжереи.</p>
+      <p>После бури дверь оранжереи заклинило. Саженцы для побережья остались без полива.</p>
     </section>
     <section id="inspect" class="panel" aria-label="Осмотр предмета" tabindex="-1" hidden>
       <div class="panel-head"><h2 id="panelTitle"></h2><button id="close" class="utility square" type="button" title="Вернуться в комнату" aria-label="Вернуться в комнату">×</button></div>
