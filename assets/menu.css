@@ -17,7 +17,7 @@ h1:focus,h2:focus{outline:none}
 .splash-beam{position:absolute;z-index:-1;left:50%;top:32%;width:115vmax;height:115vmax;transform-origin:0 0;background:conic-gradient(from 89deg at 0 0,transparent,#ffd48b80 7deg,#ffeac146 15deg,transparent 28deg);mask-image:radial-gradient(ellipse at 0 0,#000,transparent 60%);animation:sweep 2.45s ease-out both}
 .splash-credit{position:relative;z-index:1;display:grid;justify-items:center;gap:6px;max-width:90%;text-align:center;animation:credit-in 1s .13s both}
 .splash-credit strong{font:400 clamp(4.3rem,15vw,9.3rem)/.97 var(--serif);letter-spacing:-.075em;text-shadow:0 8px 36px #071419b5}
-.splash-credit>span{font-size:.77rem;letter-spacing:.30em;text-transform:uppercase;color:#f2d5a5}
+.splash-credit>span{font-size:.77rem;letter-spacing:.30em;color:#f2d5a5}
 .mark{position:relative;display:grid;place-items:center;width:54px;height:54px;margin-bottom:12px;border:1px solid #dcb98485;border-radius:50%;background:#172a2d;box-shadow:0 0 38px #f4c27e38}
 .mark i{width:12px;height:29px;border:1px solid #efd29d;border-top:8px solid #efd29d;border-radius:2px 2px 1px 1px;transform:perspective(28px) rotateX(12deg)}
 .mark::before,.mark::after{content:'';position:absolute;top:15px;width:10px;border-top:1px solid #efd29d}
@@ -29,7 +29,7 @@ h1:focus,h2:focus{outline:none}
 @keyframes load-drift{from{transform:translateX(-20%)}to{transform:translateX(143%)}}
 .home{justify-items:start;padding-inline:max(7vw,22px)}
 .home-block{margin-left:clamp(0px,4vw,66px);animation:credit-in .44s both}
-.credit{color:#f3d599;font-size:.73rem;font-weight:650;letter-spacing:.19em;text-transform:uppercase;margin-bottom:12px}
+.credit{color:#f3d599;font-size:.73rem;font-weight:650;letter-spacing:.19em;margin-bottom:12px}
 .home h1{font-size:clamp(3.35rem,9vw,8.1rem);text-shadow:0 5px 35px #0a1a2299;margin-bottom:clamp(22px,5vh,45px)}
 .menu-actions{display:grid;gap:8px;width:min(100%,274px)}
 .menu-button{display:grid;place-items:center;min-height:46px;padding:8px 15px;border:1px solid #82959791;border-radius:7px;background:#14282ee5;color:#f0ead6;text-align:center;text-decoration:none;cursor:pointer;font-size:.94rem;font-weight:650;transition:background .16s,border-color .16s}
