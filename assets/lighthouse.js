@@ -12,9 +12,7 @@ const body = byId('panelBody');
 const modal = byId('modal');
 const views = ['Северо-запад', 'Северо-восток', 'Юго-восток', 'Юго-запад'];
 
-const soundPreferenceKey = 'behind-closed-doors-sound';
-let soundOn = true;
-try { soundOn = localStorage.getItem(soundPreferenceKey) !== 'off'; } catch {}
+let soundOn = Campaign.soundEnabled();
 let soundContext;
 let soundOutput;
 let soundAborts = 0;
@@ -78,7 +76,7 @@ function playEffect(effect) {
 soundToggle.onclick = () => {
   soundOn = !soundOn;
   soundAborts++;
-  try { localStorage.setItem(soundPreferenceKey,soundOn ? 'on' : 'off'); } catch {}
+  Campaign.setSound(soundOn);
   if (soundOn) playEffect('tap');
   else {
     activeEffects.forEach(player => player.stop());
@@ -121,7 +119,6 @@ const newGame = () => ({
   drawer:false, diskFound:false, cabinet:false, lensFound:false, diskIn:false, lensIn:false,
   lit:false, lampOff:false, curtainsClosed:false, radioOn:false, chest:false, keyFound:false, won:false, digits:[0,0,0], marks:[0,0,0], view:0,
 });
-const storageKey = 'lighthouse-last-signal-v1';
 function resolvePuzzles() {
   let changed = false;
   if (!game.cabinet && cabinetCode.every((n,i) => game.digits[i] === n)) {
@@ -265,6 +262,7 @@ function showVictory() {
   if (!game.won) return;
   showModal('Ты выбрался', 'Огонь снова виден с моря. На берегу, у оранжереи, вспыхивает ответный огонёк.', [
     action('Остаться в комнате', () => modal.close(), true),
+    ...nextRoomAction(),
     action('Выбрать комнату', openRooms),
     action('Сыграть ещё раз', reset, true),
   ], true);
@@ -541,11 +539,15 @@ function prepareModels() {
   groups.radio.add(radioIndicator);
 }
 
+const roomId = document.body.dataset.room;
+const stageRoom = Campaign.rooms.find(room => room.id === roomId);
+const storageKey = stageRoom.saveKey;
+const roomReturn = byId('roomMenu');
+const progress = Campaign.snapshot();
+const replay = new URLSearchParams(location.search).get('replay') === '1' && progress.completed.has(roomId);
+const levelAllowed = location.protocol === 'file:' || Campaign.unlocked(stageRoom,progress);
 let game = newGame();
-try {
-  const saved = JSON.parse(localStorage.getItem(storageKey));
-  if (saved) game = {...game, ...saved};
-} catch {}
+if (!replay && progress.levels[roomId]) game = {...game,...progress.levels[roomId]};
 const save = () => {
   try { localStorage.setItem(storageKey, JSON.stringify(game)); } catch {}
 };
@@ -568,6 +570,7 @@ function put(item) {
   selected = '';
   update();
   if (outcome === 'won') {
+    Campaign.storeVisit(roomId,true);
     playEffect('door');
     closeInspect();
     setTimeout(showVictory,reducedMotion ? 0 : 700);
@@ -725,7 +728,13 @@ byId('restart').onclick = () => showModal('Начать заново?', 'Все 
   action('Продолжить игру', () => modal.close(), true),
   action('Начать заново', reset),
 ]);
-const openRooms = () => window.location.assign(byId('roomMenu').getAttribute('href'));
+const openRooms = () => window.location.assign(roomReturn.href);
+function nextRoomAction() {
+  const next = Campaign.rooms[Campaign.rooms.indexOf(stageRoom)+1];
+  return next ? [action('Следующая комната',() => {
+    if (Campaign.unlocked(next,Campaign.snapshot())) location.assign(next.href);
+  })] : [];
+}
 byId('hint').onclick = () => {
   const hints = getHints();
   const next = hints.find(([needed]) => needed);
@@ -967,6 +976,10 @@ function animate(time = performance.now()) {
 }
 const windowState = {angle};
 async function setup() {
+  if (!levelAllowed) {
+    location.replace(roomReturn.href);
+    return;
+  }
   try {
     renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true});
   } catch {
@@ -1030,7 +1043,11 @@ async function setup() {
     });
     prepareModels();
     makeKeyboardTargets();
+    Campaign.storeVisit(roomId);
     update();
+    if (replay) {
+      try { history.replaceState(null,'',location.pathname+location.hash); } catch {}
+    }
     byId('loading').hidden = true;
     byId('intro').hidden = visitStarted;
     animate();
