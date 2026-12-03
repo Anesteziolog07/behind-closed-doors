@@ -92,10 +92,10 @@ const inventory = {
   key: ['Ключ','exit','won'],
 };
 const inspectionSizes = {
-  bench:[.91,.54], journal:[.39,.32], pump:[.96,.79], tank:[.57,.79], exit:[.83,1.23],
+  bench:[.91,.54], journal:[.39,.32], pump:[1.08,.88], tank:[.57,.79], exit:[.83,1.23],
 };
-const inspectionAngles = {journal:.09};
-const inspectionElevations = {bench:12,journal:23,pump:3.1,tank:8.7,exit:4.7};
+const inspectionAngles = {journal:.09,pump:Math.PI/2};
+const inspectionElevations = {bench:12,journal:23,pump:0,tank:8.7,exit:4.7};
 const journalLines = ['Ключ на поплавке.','Пусти воду через щит —','он поднимется к краю бака.'];
 const inspectionClues = {journal:() => journalLines.join(' ')};
 const stations = {
@@ -112,46 +112,66 @@ const rotatedSurfaces = {
   east:['east','exitFrame','exit'],
 };
 const lighting = {exposure:1.15, sky:0xdbf0ea, ground:0x796652, sun:0xffe9c4, fill:0xa8d3dd};
-const newGame = () => ({
-  drawer:false, trayMoved:false, elbowFound:false, elbowIn:false, waterOn:false,
-  keyFound:false, won:false, pipes:[1,3,2,3,2,1,1,0,2], view:0,
-});
-
-// Pipe ends are expressed as clockwise quarter-turns, starting at the top.
-const pipes = [[2,3],[1,2],[2,3],[0,1],[0,3],[0,2],[0,2],[1,3],[0,1]];
+const pipeSide = 4;
+const gridSize = 1.16;
+const panelWidth = 1.76;
+const panelHeight = 1.20;
+const missingElbow = 6;
+const inlet = {column:0,row:0,port:3};
+const outlet = {column:3,row:2,port:1};
+// Ends are clockwise quarter-turns from the top. Rotation zero is the assembled route.
+const pipes = [
+  [3,2],[2,1],[3,1],[3,2],
+  [0,2],[2,0],[1,2],[0,3],
+  [0,2],[2,0],[0,2],[2,1],
+  [0,1],[3,0],[0,1],[3,0],
+];
+const initialTurns = [1,2,1,1,1,0,2,3,0,1,1,3,2,1,0,2];
 const names = ['вверх','вправо','вниз','влево'];
 const deltas = [[0,-1],[1,0],[0,1],[-1,0]];
+const newGame = () => ({
+  drawer:false, trayMoved:false, elbowFound:false, elbowIn:false, waterOn:false,
+  keyFound:false, won:false, pipes:[...initialTurns], view:0,
+});
 const ends = index => pipes[index].map(port => (port + game.pipes[index])%4);
-function connectedPath() {
-  if (!game.elbowIn) return [];
-  let column = 0, row = 0, entry = 3;
+
+function restorePipeBoard() {
+  if (Array.isArray(game.pipes) && game.pipes.length === pipes.length &&
+      game.pipes.every(turn => Number.isInteger(turn) && turn >= 0 && turn < 4)) return;
+  // A started 3×3 board needs the new layout. An already working pump stays solved.
+  game.pipes = game.waterOn ? pipes.map(() => 0) : [...initialTurns];
+}
+function routeShape() {
+  if (!game.elbowIn) return false;
+  let {column,row,port:entry} = inlet;
   const visited = new Set();
-  while (column >= 0 && column < 3 && row >= 0 && row < 3) {
-    const tile = row * 3 + column;
-    if (visited.has(tile)) return [];
+  while (column >= 0 && column < pipeSide && row >= 0 && row < pipeSide) {
+    const tile = row * pipeSide + column;
     const ports = ends(tile);
-    if (!ports.includes(entry)) return [];
+    if (visited.has(tile) || !ports.includes(entry)) return false;
     visited.add(tile);
     const exit = ports.find(port => port !== entry);
-    if (tile === 8 && exit === 1) return [...visited];
+    if (column === outlet.column && row === outlet.row && exit === outlet.port) {
+      return visited.size === pipes.length;
+    }
     const [dx,dy] = deltas[exit];
     column += dx;
     row += dy;
     entry = (exit+2)%4;
   }
-  return [];
+  return false;
 }
 
 function resolvePuzzles() {
-  if (game.waterOn || !connectedPath().length) return false;
+  if (game.waterOn || !routeShape()) return false;
   game.waterOn = true;
   return true;
 }
 function getHints() {
   return [
     [!game.elbowFound,'Осмотри стол для рассады и то, что под столешницей.','Выдвинь ящик и приподними лоток с семенами.'],
-    [!game.elbowIn,'Для медного колена есть подходящее гнездо.','Поставь деталь в центр щита полива у западной стены.'],
-    [!game.waterOn,'Следи за стыками. Трубы должны соединиться от входа до выхода.','Первую секцию поверни от левого края вниз. Продолжи путь через центр щита к выходу справа внизу.'],
+    [!game.elbowIn,'Для медного колена есть подходящее гнездо.','Поставь деталь в пустое гнездо щита на западной стене.'],
+    [!game.waterOn,'Поверни секции так, чтобы вода прошла через каждую.','Начни у левого штуцера, повернув первую секцию вниз. Проследи непрерывный путь до правого штуцера через все 16 секций.'],
     [!game.keyFound,'Вода ушла к южной стене. Что изменилось там?','Забери ключ с поплавка в баке.'],
     [!game.won,'Осталось найти дверь.','Поверни комнату к восточной стене и открой дверь запасным ключом.'],
   ];
@@ -174,30 +194,63 @@ let waterHeight = .29;
 function paintPipeBoard() {
   if (!pipeArt) return;
   const {ctx,w,h,texture} = pipeArt;
-  const filled = game.waterOn ? connectedPath() : [];
-  const size = w/3;
-  ctx.fillStyle = '#2d3e39';
-  ctx.fillRect(0,0,w,h);
-  for (let index=0;index<9;index++) {
-    const x = (index%3)*size;
-    const y = Math.floor(index/3)*size;
-    ctx.fillStyle = index===4&&!game.elbowIn ? '#1d2b28' : '#586b5e';
-    ctx.fillRect(x+2,y+2,size-4,size-4);
-    if (index===4&&!game.elbowIn) continue;
-    ctx.strokeStyle = filled.includes(index) ? '#9cdbd0' : '#ca9865';
-    ctx.lineWidth = 17;
-    const cx = x+size/2, cy = y+size/2;
-    for (const port of ends(index)) {
-      ctx.beginPath();
-      ctx.moveTo(cx,cy);
-      ctx.lineTo(cx+deltas[port][0]*size/2,cy+deltas[port][1]*size/2);
-      ctx.stroke();
-    }
-    ctx.fillStyle = filled.includes(index) ? '#9cdbd0' : '#ddb382';
-    ctx.beginPath();
-    ctx.arc(cx,cy,8.6,0,Math.PI*2);
-    ctx.fill();
+  const scale = w/panelWidth;
+  const size = gridSize*scale/pipeSide;
+  const left = (w-size*pipeSide)/2;
+  const top = (h-size*pipeSide)/2;
+  const radius = size*.115;
+  ctx.clearRect(0,0,w,h);
+  ctx.fillStyle = '#283b35';
+  ctx.fillRect(left,top,size*pipeSide,size*pipeSide);
+
+  function strokePipe(color) {
+    ctx.strokeStyle = '#4b3b32';
+    ctx.lineWidth = radius*2.35;
+    ctx.stroke();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = radius*1.72;
+    ctx.stroke();
+    ctx.strokeStyle = game.waterOn ? '#bce6dd' : '#f0ce99';
+    ctx.lineWidth = radius*.43;
+    ctx.stroke();
   }
+  const copper = game.waterOn ? '#61aca9' : '#bf8955';
+  for (const [label,port] of [['ВХОД',inlet],['ВЫХОД',outlet]]) {
+    const incoming = port===inlet;
+    const y = top + (port.row+.5)*size;
+    const boundary = incoming ? left : w-left;
+    const fitting = w/2 + (incoming ? -.725 : .725)*scale;
+    ctx.beginPath();
+    ctx.moveTo(boundary,y);
+    ctx.lineTo(fitting,y);
+    strokePipe(copper);
+    ctx.fillStyle = '#e0bd85';
+    ctx.fillRect(fitting-50,y-53,100,29);
+    printLine(ctx,label,fitting,y-38,19,'#302922');
+  }
+  pipes.forEach((_,index) => {
+    const x = left + index%pipeSide*size;
+    const y = top + Math.floor(index/pipeSide)*size;
+    const cx = x+size/2;
+    const cy = y+size/2;
+    ctx.fillStyle = (index+Math.floor(index/pipeSide))%2 ? '#506e62' : '#557268';
+    ctx.fillRect(x+2,y+2,size-4,size-4);
+    if (index===missingElbow && !game.elbowIn) {
+      ctx.fillStyle = '#263d36';
+      ctx.fillRect(x+8,y+8,size-16,size-16);
+      ctx.strokeStyle = '#92a69a';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6,5]);
+      ctx.strokeRect(x+13,y+13,size-26,size-26);
+      ctx.setLineDash([]);
+      return;
+    }
+    const [a,b] = ends(index).map(port => deltas[port]);
+    ctx.beginPath();
+    ctx.moveTo(cx+a[0]*size/2,cy+a[1]*size/2);
+    ctx.quadraticCurveTo(cx,cy,cx+b[0]*size/2,cy+b[1]*size/2);
+    strokePipe(copper);
+  });
   texture.needsUpdate = true;
   needsShadow = true;
 }
@@ -269,10 +322,11 @@ function prepareModels() {
   book.position.set(1.522,1.136,-2.031);
   book.rotation.set(-Math.PI/2,0,-.18);
   groups.journal.add(book);
-  pipeArt = canvasTexture(294,294,()=>{});
-  plaque('pump',[-2.650,1.8,-.70],1.14,1.13,Math.PI/2,pipeArt.texture);
+  restorePipeBoard();
+  pipeArt = canvasTexture(880,600,()=>{});
+  plaque('pump',[-2.627,1.8,-.70],panelWidth,panelHeight,Math.PI/2,pipeArt.texture);
   const plate = canvasTexture(330,62,(ctx,w,h) => printLine(ctx,'ЩИТ ПОЛИВА',w*.5,h*.53,41,'#363934'));
-  plaque('pump',[-2.632,2.497,-.70],1.05,.13,Math.PI/2,plate.texture);
+  plaque('pump',[-2.632,2.52,-.70],1.05,.13,Math.PI/2,plate.texture);
   doorPivot = pivotAt(groups.exit,[3,.04,-1.33]);
 
   const waterMat = new THREE.MeshStandardMaterial({color:0x62aaa9,roughness:.29,transparent:true,opacity:.82});
@@ -323,27 +377,21 @@ function prepareControls() {
   controlBox('elbow','bench',[1.35,.956,-1.84],[.28,.08,.28],'Взять медное колено',() => take('elbow'),
     () => game.drawer && game.trayMoved && !game.elbowFound);
 
+  const tileSize = gridSize/pipeSide;
   pipes.forEach((_,i) => {
-    const col = i%3;
-    const row = Math.floor(i/3);
-    const plate = [-2.632,1.8 +(1-row)*1.13/3,-.70 +(1-col)*1.14/3];
-    controlBox('pump','pump',plate,[.034,.365,.365],() =>
-      i===4 && !game.elbowIn ? 'Вставить колено' :
+    const col = i%pipeSide;
+    const row = Math.floor(i/pipeSide);
+    const offset = (pipeSide-1)/2;
+    const plate = [-2.606,1.8 +(offset-row)*tileSize,-.70 +(offset-col)*tileSize];
+    controlBox('pump','pump',plate,[.034,tileSize,tileSize],() =>
+      i===missingElbow && !game.elbowIn ? 'Вставить колено' :
         'Секция '+(i+1)+': '+ends(i).map(port => names[port]).join(' и '),() => {
-          if (i===4 && !game.elbowIn) useAt('elbow');
+          if (i===missingElbow && !game.elbowIn) useAt('elbow');
           else {
             game.pipes[i] = (game.pipes[i]+1)%4;
             puzzleChanged(paintPipeBoard);
           }
-        },() => !game.waterOn && (i!==4 || game.elbowIn || held('elbow')));
-  });
-  [['ВХОД',2.175,-.06],['ВЫХОД',1.425,-1.34]].forEach(([text,y,z]) => {
-    const label = canvasTexture(130,100,(ctx,w,h) => {
-      ctx.fillStyle = '#b99161';
-      ctx.fillRect(0,0,w,h);
-      printLine(ctx,text,w/2,h/2,29,'#25322d');
-    });
-    plaque('pump',[-2.675,y,z],.18,.09,Math.PI/2,label.texture);
+        },() => !game.waterOn && (i!==missingElbow || game.elbowIn || held('elbow')));
   });
   controlBox('key','tank',[.81,.59,2.105],[.32,.08,.23],'Взять ключ',() => take('key'),
     () => game.waterOn && waterHeight>1.17 && !game.keyFound);
