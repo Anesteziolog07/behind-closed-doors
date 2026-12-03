@@ -30,7 +30,7 @@
   <section id="home" class="screen home" aria-labelledby="mainTitle" hidden>
     <div class="home-block">
       <p class="credit" lang="en">By khan presenting</p>
-      <h1 id="mainTitle" tabindex="-1">За закрытой<br>дверью</h1>
+      <h1 id="mainTitle" tabindex="-1">За закрытой дверью</h1>
       <nav class="menu-actions" aria-label="Главное меню">
         <a id="newGame" class="menu-button primary" href="#rooms">Новая игра</a>
         <button id="continueGame" class="menu-button" type="button">Продолжить</button>
@@ -65,6 +65,10 @@
       <a class="back" href="#menu">В меню</a>
       <h2 id="optionsTitle" tabindex="-1">Настройки</h2>
       <label class="setting"><span>Звук в игре</span><input id="soundSetting" type="checkbox" role="switch"></label>
+      <fieldset class="language-settings">
+        <legend>Язык</legend>
+        <div id="languages" class="language-options"></div>
+      </fieldset>
     </div>
   </section>
   <section id="exit" class="screen" aria-labelledby="exitTitle" hidden>

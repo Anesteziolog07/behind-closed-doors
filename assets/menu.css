@@ -65,6 +65,12 @@ button:disabled,.menu-button.primary:disabled{background:#20343b;color:#a6b0ac;b
 .setting input{appearance:none;display:block;width:52px;height:30px;border-radius:28px;border:1px solid #839092;background:#254047;cursor:pointer}
 .setting input::before{content:'';display:block;width:22px;height:22px;margin:3px;border-radius:50%;background:#d4c7a8;transition:transform .15s}
 .setting input:checked{background:#d4a875;border-color:#e8c498}.setting input:checked::before{transform:translateX(22px);background:#203638}
+.language-settings{min-width:0;margin:0;padding:12px 0 0;border:0;border-top:1px solid #536e70}
+.language-settings legend{padding:0 10px 0 0;color:#e5e3d4;font-size:.95rem;font-weight:650}
+.language-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.language-option{display:flex;align-items:center;gap:8px;min-height:44px;padding:5px 10px;border:1px solid #537375;border-radius:8px;background:#1a3035;color:#f0e9d8;text-align:left;font:inherit;font-size:.87rem;cursor:pointer}
+.language-option[aria-pressed=true]{border-color:#e8c498;background:#4b4033;color:#ffebc8}
+.flag{font-size:1.28rem;line-height:1}
 .noscript{position:absolute;inset:auto 10% 12%;text-align:center}
 @media(max-width:600px){
   .landscape img{object-position:center center}

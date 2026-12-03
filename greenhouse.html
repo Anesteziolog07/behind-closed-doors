@@ -28,7 +28,10 @@
     </div>
     <nav aria-label="Управление игрой">
       <a class="utility rooms-link" id="roomMenu" href="./#rooms/greenhouse">Комнаты</a>
-      <button id="hint" class="utility" type="button"><span aria-hidden="true">?</span> Подсказка</button>
+      <button id="hint" class="utility square hint-toggle" type="button" aria-label="Подсказка" title="Подсказка">?</button>
+      <button id="hintWallet" class="utility hint-wallet" type="button" aria-label="Ключи подсказок">
+        <span class="wallet-key" aria-hidden="true"></span><b id="keyBalance"></b>
+      </button>
       <button id="restart" class="utility square" type="button" aria-label="Начать заново" title="Начать заново">↺</button>
     </nav>
   </header>

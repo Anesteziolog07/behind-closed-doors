@@ -21,6 +21,12 @@ nav{flex:none}
 .utility:hover{background:#253d41;border-color:var(--gold)}
 .utility span{font-size:1rem;color:var(--gold)}
 .square{width:42px;padding:0;font-size:1.45rem;line-height:1}
+.hint-toggle{color:#f3d9a8}
+.hint-wallet{gap:7px;min-width:44px;padding-inline:9px;color:#ffe0a6;font-variant-numeric:tabular-nums}
+.top .hint-wallet .wallet-key{display:block;position:relative;flex:0 0 auto;width:9px;height:9px;margin:0 6px 6px 0;border:2px solid currentColor;border-radius:50%;transform:rotate(37deg)}
+.wallet-key:after{content:'';position:absolute;top:3px;left:5px;width:10px;height:2px;border-radius:1px;background:currentColor}
+.wallet-key:before{content:'';position:absolute;top:5px;left:11px;width:2px;height:4px;background:currentColor;box-shadow:-3px -1px currentColor}
+.top h1{hyphens:auto;overflow-wrap:anywhere}
 .stage{position:relative;isolation:isolate;overflow:hidden;min-height:0}
 .landscape{position:absolute;inset:0;z-index:-2;width:100%;height:100%;object-fit:cover;object-position:center 19%;pointer-events:none}
 .game:after{position:absolute;inset:0;z-index:-1;pointer-events:none;content:'';background:radial-gradient(ellipse at 50% 46%,#142f3240 0%,transparent 42%,#0a1a2382 100%),linear-gradient(180deg,#0d253928,#0d232b10 42%,#0b1c23dc)}
@@ -54,7 +60,7 @@ nav{flex:none}
 .modal{max-width:min(440px,calc(100% - 30px));padding:24px;overflow:hidden}
 .modal::backdrop{background:#081317ae}
 .modal h2{margin:8px 0 12px}
-.modal p{margin-bottom:15px;color:#d7e1da}
+.modal p{margin-bottom:15px;color:#d7e1da;white-space:pre-line}
 .modal-photo{width:calc(100% + 48px);height:155px;display:block;object-fit:cover;margin:-24px -24px 18px}
 @media(max-width:760px){
   .top,.bottom{padding-left:12px;padding-right:12px;gap:6px}

@@ -17,18 +17,18 @@ function picker() {
   const open = Campaign.unlocked(room,progress);
   const playing = Campaign.freshProgress(room,progress);
   const num = String(roomIndex+1).padStart(2,'0');
-  get('roomNumber').textContent = 'Комната '+num+' / '+String(rooms.length).padStart(2,'0');
+  get('roomNumber').textContent = t('Комната {0} / {1}',num,String(rooms.length).padStart(2,'0'));
   const preview = get('roomPreview');
   if (preview.getAttribute('src') !== room.cover) preview.src = room.cover;
   get('roomCard').classList.toggle('locked',!open);
   get('roomCard').classList.toggle('complete',complete);
   const status = complete ? 'Пройдена' : !open ? 'Закрыта' : playing ? 'В процессе' : 'Доступна';
-  get('roomStatus').textContent = status;
-  get('pickerTitle').textContent = room.title;
-  get('roomCaption').textContent = open ? room.caption : 'Откроется после комнаты '+String(roomIndex).padStart(2,'0')+'.';
+  get('roomStatus').textContent = t(status);
+  get('pickerTitle').textContent = t(room.title);
+  get('roomCaption').textContent = open ? t(room.caption) : t('Откроется после комнаты {0}.',String(roomIndex).padStart(2,'0'));
   const play = get('playRoom');
   play.disabled = !open;
-  play.textContent = !open ? 'Закрыта' : playing ? 'Продолжить' : complete ? 'Сыграть заново' : 'Войти';
+  play.textContent = t(!open ? 'Закрыта' : playing ? 'Продолжить' : complete ? 'Сыграть заново' : 'Войти');
   play.onclick = () => {
     const current = Campaign.snapshot();
     if (Campaign.unlocked(room,current)) routeToRoom(room,complete && !playing);
@@ -69,6 +69,32 @@ function turnRoom(step) {
 arrows.previous.onclick = () => turnRoom(-1);
 arrows.next.onclick = () => turnRoom(1);
 get('soundSetting').onchange = e => Campaign.setSound(e.target.checked);
+for (const [code,name,flag] of Locale.languages) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'language-option';
+  button.lang = code;
+  button.dataset.lang = code;
+  const icon = document.createElement('span');
+  icon.className = 'flag';
+  icon.setAttribute('aria-hidden','true');
+  icon.textContent = flag;
+  button.append(icon,name);
+  button.onclick = () => {
+    Locale.choose(code);
+    refreshLanguage();
+    route(false);
+  };
+  get('languages').append(button);
+}
+function refreshLanguage() {
+  Locale.apply(document.body);
+  document.title = t('За закрытой дверью');
+  for (const button of get('languages').children) {
+    button.setAttribute('aria-pressed',String(button.dataset.lang === Locale.current()));
+  }
+}
+refreshLanguage();
 window.addEventListener('hashchange',() => route());
 window.addEventListener('pageshow',() => route(false));
 window.addEventListener('storage',() => route(false));

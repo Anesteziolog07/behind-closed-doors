@@ -26,7 +26,7 @@ const lastEffect = new Map();
 const soundToggle = byId('soundToggle');
 
 function renderSoundToggle() {
-  const label = soundOn ? 'Выключить звук' : 'Включить звук';
+  const label = t(soundOn ? 'Выключить звук' : 'Включить звук');
   soundToggle.title = label;
   soundToggle.setAttribute('aria-label',label);
   soundToggle.setAttribute('aria-pressed',String(soundOn));
@@ -152,16 +152,16 @@ function showVictory() {
 }
 function getHints() {
   return [
-    [!game.diskFound, 'Осмотри верстак. Что может быть под столешницей?', 'Выдвинь ящик верстака и забери медный диск.'],
-    [!game.cabinet, 'Под замком шкафа есть табличка. Где в комнате можно узнать номера бакенов?', 'Посмотри на карту у окна и набери номера бакенов от дальнего к ближнему.'],
-    [!game.lensFound, 'В открытом шкафу что-то лежит.', 'Возьми линзу с полки шкафа.'],
-    [!game.fuseFound, 'В фонаре нет предохранителя. Осмотри оборудование со всех сторон.', 'Поверни рацию и сними запасной предохранитель с задней стенки.'],
-    [!game.diskIn || !game.lensIn || !game.fuseIn, 'Рядом с ковром стоит сигнальный фонарь.', 'Установи в фонарь диск, линзу и предохранитель.'],
-    [!game.lit && !calibrated(), 'На фонаре два регулятора. Смотритель записал их положения рядом с рабочим местом.', 'Посмотри снизу на подставку настольной лампы. Выставь на фонаре канал 2 и фильтр 3.'],
-    [!game.lit, 'Фонарь собран. На корпусе осталась красная кнопка.', 'Нажми красную кнопку сбоку на сигнальном фонаре.'],
-    [!game.chest, 'Посмотри, куда направлен луч. Где в комнате есть такой замок?', 'Перенеси знаки с экрана на колёсики морского сундука слева направо.'],
-    [!game.keyFound, 'Что осталось внутри открытого сундука?', 'Забери ключ со дна сундука.'],
-    [!game.won, 'У тебя есть ключ. Поверни комнату и найди дверь.', 'Выбери ключ в инвентаре и нажми на дверь.'],
+    [!game.diskFound, 'Осмотри верстак. Что может быть под столешницей?', 'Выдвинь ящик верстака и забери медный диск.', 'disc'],
+    [!game.cabinet, 'Под замком шкафа есть табличка. Где в комнате можно узнать номера бакенов?', 'Посмотри на карту у окна и набери номера бакенов от дальнего к ближнему.', 'cabinet'],
+    [!game.lensFound, 'В открытом шкафу что-то лежит.', 'Возьми линзу с полки шкафа.', 'lens'],
+    [!game.fuseFound, 'В фонаре нет предохранителя. Осмотри оборудование со всех сторон.', 'Поверни рацию и сними запасной предохранитель с задней стенки.', 'fuse'],
+    [!game.diskIn || !game.lensIn || !game.fuseIn, 'Рядом с ковром стоит сигнальный фонарь.', 'Установи в фонарь диск, линзу и предохранитель.', 'assemble'],
+    [!game.lit && !calibrated(), 'На фонаре два регулятора. Смотритель записал их положения рядом с рабочим местом.', 'Посмотри снизу на подставку настольной лампы. Выставь на фонаре канал 2 и фильтр 3.', 'calibrate'],
+    [!game.lit, 'Фонарь собран. На корпусе осталась красная кнопка.', 'Нажми красную кнопку сбоку на сигнальном фонаре.', 'switch'],
+    [!game.chest, 'Посмотри, куда направлен луч. Где в комнате есть такой замок?', 'Перенеси знаки с экрана на колёсики морского сундука слева направо.', 'chest'],
+    [!game.keyFound, 'Что осталось внутри открытого сундука?', 'Забери ключ со дна сундука.', 'key'],
+    [!game.won, 'У тебя есть ключ. Поверни комнату и найди дверь.', 'Выбери ключ в инвентаре и нажми на дверь.', 'door'],
   ];
 }
 const rotatedSurfaces = {
@@ -240,7 +240,8 @@ function makeArt() {
   note.rotation.set(-Math.PI/2,0,.15);
   note.position.set(1.06,.901,-1.61);
   groups.drawer.add(note);
-  const exitPlate = canvasTexture(224,96,(ctx,w,h) => printLine(ctx,'ВЫХОД',w/2,h/2,49,'#eed49d'));
+  const exitPlate = canvasTexture(224,96,(ctx,w,h) =>
+    printLine(ctx,Locale.current()==='ru' ? 'ВЫХОД' : t('ДВЕРЬ'),w/2,h/2,49,'#eed49d'));
   plaque('exit',[2.846,1.91,-.72],.42,.18,-Math.PI/2,exitPlate.texture);
   const screenArt = canvasTexture(560,300,(ctx,w,h) => {
     const lit = ctx.createRadialGradient(w*.48,h*.52,5,w*.48,h*.52,w*.52);
@@ -543,10 +544,10 @@ function prepareControls() {
       const y = 1.83+delta*.162;
       plaque('cabinet',[-2.454,y,-z],.185,.104,Math.PI/2,tabs[index]);
       box('cabinet','cabinet',[-2.446,y,-z],[.040,.122,.20],
-        () => 'Цифра '+(i+1)+': '+game.digits[i]+'. '+(delta===1?'Увеличить':'Уменьшить'),
+        () => t('Цифра {0}: {1}. {2}',i+1,game.digits[i],t(delta===1?'Увеличить':'Уменьшить')),
         () => turnDigit(delta),() => !game.cabinet);
     });
-    box('cabinet','cabinet',[-2.444,1.83,-z],[.043,.16,.20],() => 'Повернуть цифру '+(i+1)+': '+game.digits[i],
+    box('cabinet','cabinet',[-2.444,1.83,-z],[.043,.16,.20],() => t('Повернуть цифру {0}: {1}',i+1,game.digits[i]),
       () => turnDigit(1),() => !game.cabinet);
   });
   box('lens','cabinet',[-2.69,1.43,-.46],[.13,.37,.38],'Взять линзу',() => take('lens'),
@@ -558,7 +559,7 @@ function prepareControls() {
     () => useAt('fuse'),() => held('fuse'));
   [.699,1.219].forEach((x,i) => {
     box('projector','projector',[x,.917,.447],[.202,.16,.05],
-      () => (i===0 ? 'Канал ' : 'Фильтр ')+game.settings[i],() => {
+      () => t(i===0 ? 'Канал {0}' : 'Фильтр {0}',game.settings[i]),() => {
         game.settings[i] = game.settings[i]%4+1;
         playEffect('switch');
         update();
@@ -575,7 +576,7 @@ function prepareControls() {
   },() => !game.lit);
 
   [-1.49,-1.79,-2.09].forEach((x,i) => {
-    box('case','case',[x,.48,1.377],[.225,.205,.065],() => 'Символ '+(i+1)+': '+symbols[game.marks[i]],() => {
+    box('case','case',[x,.48,1.377],[.225,.205,.065],() => t('Символ {0}: {1}',i+1,symbols[game.marks[i]]),() => {
       game.marks[i] = (game.marks[i]+1)%symbols.length;
       puzzleChanged(paintDigits);
     },() => !game.chest);
@@ -619,8 +620,6 @@ let selected = '';
 let inspected = '';
 let orbitLearned = false;
 let visitStarted = Object.keys(newGame()).some(k => typeof game[k] === 'boolean' && game[k]);
-let lastHint = '';
-let hintLevel = 0;
 
 function held(item) {
   return game[item + 'Found'] && !game[inventory[item][2]];
@@ -631,11 +630,14 @@ function canUse(item,here) {
 function put(item) {
   if (!canUse(item,inspected)) return;
   const outcome = inventory[item][2];
+  const firstWin = outcome === 'won' && !Campaign.snapshot().completed.has(roomId);
   game[outcome] = true;
+  if (firstWin) game.hintRewardPending = true;
   selected = '';
   update();
   if (outcome === 'won') {
     Campaign.storeVisit(roomId,true);
+    settleHintReward();
     playEffect('door');
     setTimeout(showVictory,reducedMotion ? 0 : 700);
   }
@@ -658,7 +660,7 @@ function action(label, run, secondary = false) {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'action' + (secondary ? ' secondary' : '');
-  button.textContent = label;
+  button.textContent = t(label);
   button.onclick = run;
   return button;
 }
@@ -672,8 +674,8 @@ function renderInventory() {
     button.className = 'item';
     button.dataset.item = item;
     button.setAttribute('aria-pressed', String(selected === item));
-    button.setAttribute('aria-label',inventory[item][0]);
-    button.title = inventory[item][0];
+    button.setAttribute('aria-label',t(inventory[item][0]));
+    button.title = t(inventory[item][0]);
     const image = new Image();
     image.alt = '';
     image.draggable = false;
@@ -711,7 +713,7 @@ function update() {
 function take(item) {
   game[item + 'Found'] = true;
   update();
-  byId('inventoryStatus').textContent = 'Подобрано: ' + inventory[item][0];
+  byId('inventoryStatus').textContent = t('Подобрано: {0}',t(inventory[item][0]));
   if (!reducedMotion) {
     byId('items').querySelector('[data-item="' + item + '"]')?.animate([
       {opacity:.25,transform:'translateY(9px) scale(.85)'},
@@ -732,7 +734,7 @@ function inspect(id) {
   byId('left').disabled = byId('right').disabled = true;
   const name = id === 'held' ? inventory[selected][0] : stations[id][0];
   const clue = inspectionClues[id]?.();
-  byId('inspectionName').textContent = [name,clue,'Перетяни или нажми стрелку, чтобы повернуть.'].filter(Boolean).join(' ');
+  byId('inspectionName').textContent = [t(name),t(clue),t('Перетяни или нажми стрелку, чтобы повернуть.')].filter(Boolean).join(' ');
   stage.classList.add('inspecting');
   byId('intro').hidden = true;
 }
@@ -759,9 +761,9 @@ byId('close').onclick = () => closeInspect(true);
 function showModal(title, description, buttons, photo = false) {
   const heading = document.createElement('h2');
   heading.id = 'modalTitle';
-  heading.textContent = title;
+  heading.textContent = t(title);
   const p = document.createElement('p');
-  p.textContent = description;
+  p.textContent = t(description);
   const actions = document.createElement('div');
   actions.className = 'actions';
   actions.append(...buttons);
@@ -775,19 +777,18 @@ function showModal(title, description, buttons, photo = false) {
   }
   modal.setAttribute('aria-labelledby', heading.id);
   if (!modal.open) modal.showModal();
+  else actions.querySelector('button')?.focus({preventScroll:true});
 }
 function reset() {
   if (modal.open) modal.close();
   game = newGame();
   selected = '';
   visitStarted = false;
-  lastHint = '';
-  hintLevel = 0;
   byId('inventoryStatus').textContent = '';
   byId('intro').hidden = false;
   closeInspect();
   targetAngle = angle = windowState.angle = firstAngle;
-  byId('angleLabel').textContent = views[0];
+  byId('angleLabel').textContent = t(views[0]);
   update();
 }
 byId('restart').onclick = () => showModal('Начать заново?', 'Все найденные предметы и открытые замки будут сброшены.', [
@@ -801,16 +802,72 @@ function nextRoomAction() {
     if (Campaign.unlocked(next,Campaign.snapshot())) location.assign(next.href);
   })] : [];
 }
-byId('hint').onclick = () => {
-  const hints = getHints();
-  const next = hints.find(([needed]) => needed);
+function renderKeyBalance() {
+  const {balance} = HintKeys.snapshot();
+  byId('keyBalance').textContent = new Intl.NumberFormat(Locale.current()).format(balance);
+  byId('hintWallet').setAttribute('aria-label',t('Ключи подсказок: {0}',balance));
+}
+function settleHintReward() {
+  const completedGame = game;
+  if (!completedGame.hintRewardPending) return;
+  HintKeys.reward(roomId).then(outcome => {
+    if (outcome === 'ok' || outcome === 'already') {
+      delete completedGame.hintRewardPending;
+      if (game === completedGame) save();
+    }
+    renderKeyBalance();
+  }).catch(() => {});
+}
+function keyOperation(label,run,after) {
+  const button = action(label,async () => {
+    for (const control of modal.querySelectorAll('button')) control.disabled = true;
+    const outcome = await run().catch(() => 'error');
+    renderKeyBalance();
+    if (modal.open && modal.contains(button)) after(outcome);
+  });
+  return button;
+}
+function showKeyShop(back,notice = '') {
+  const {balance} = HintKeys.snapshot();
+  const description = [
+    notice,t('Тестовые наборы начисляются бесплатно. Оплата отключена.'),t('Осталось ключей: {0}.',balance),
+  ].filter(Boolean).join('\n');
+  showModal('Тестовый магазин',description,[
+    ...HintKeys.packs.map(amount => keyOperation(t('Получить тестовые ключи: {0}',amount),
+      () => HintKeys.claimTestPack(amount),
+      result => showKeyShop(back,result === 'ok' ? t('Начислено ключей: {0}.',amount) : keyError()))),
+    back ? action('Вернуться к подсказке',back,true) : action('Вернуться в комнату',() => modal.close(),true),
+  ]);
+}
+const keyError = () => t('Не удалось сохранить ключи. Проверь доступ к хранилищу браузера.');
+function showHint(notice = '') {
+  if (game.won) return showVictory();
+  const next = getHints().find(([needed]) => needed);
   if (!next) return showVictory();
-  if (lastHint !== next[1]) hintLevel = 0;
-  lastHint = next[1];
-  const buttons = [action('Вернуться в комнату', () => modal.close(), true)];
-  if (!hintLevel) buttons.push(action('Подсказать точнее', () => { hintLevel = 1; byId('hint').click(); }));
-  showModal('Подсказка', next[hintLevel + 1], buttons);
-};
+  const [,clue,detail,id] = next;
+  const key = roomId+'/'+id;
+  const {balance,clues} = HintKeys.snapshot();
+  const shown = clues[key] ?? 0;
+  const messages = [notice,shown ? t(shown === 1 ? clue : detail) : '',t('Осталось ключей: {0}.',balance)];
+  const buttons = [];
+  if (shown < 2) {
+    if (balance < 1) {
+      messages.push(t('Не хватает ключей для подсказки.'));
+      buttons.push(action('Получить ключи',() => showKeyShop(showHint)));
+    } else {
+      buttons.push(keyOperation(shown ? 'Подсказать точнее · 1 ключ' : 'Открыть подсказку · 1 ключ',
+        () => HintKeys.reveal(key,shown+1), result => showHint(result === 'error' ? keyError() : '')));
+    }
+  }
+  if (!shown) messages.push(t('За первое прохождение комнаты — 2 ключа.'));
+  buttons.push(action('Вернуться в комнату',() => modal.close(),true));
+  showModal('Подсказка',messages.filter(Boolean).join('\n'),buttons);
+}
+byId('hint').onclick = () => showHint();
+byId('hintWallet').onclick = () => showKeyShop();
+window.addEventListener('storage',event => {
+  if (event.key === HintKeys.key || event.key === null) renderKeyBalance();
+});
 
 
 const firstAngle = Math.PI/4;
@@ -855,10 +912,10 @@ function turn(step) {
   if (inspected) return;
   targetAngle -= step*quarterTurn;
   game.view = ((game.view+step)%4+4)%4;
-  byId('angleLabel').textContent = views[game.view];
+  byId('angleLabel').textContent = t(views[game.view]);
   save();
 }
-byId('angleLabel').textContent = views[game.view];
+byId('angleLabel').textContent = t(views[game.view]);
 byId('left').onclick = () => turn(-1);
 byId('right').onclick = () => turn(1);
 document.addEventListener('keydown', event => {
@@ -960,7 +1017,7 @@ function controlButton(label,run) {
   button.className = 'keyboard-target';
   button.type = 'button';
   button.hidden = true;
-  button.textContent = typeof label === 'function' ? label() : label;
+  button.textContent = t(typeof label === 'function' ? label() : label);
   button.onclick = run;
   byId('keyboardTargets').append(button);
   return button;
@@ -1008,7 +1065,7 @@ function hitTest(event) {
 }
 function makeKeyboardTargets() {
   for (const [id, info] of Object.entries(stations)) {
-    keyboardTargets[id] = controlButton('Осмотреть · '+info[0],() => {
+    keyboardTargets[id] = controlButton(t('Осмотреть · {0}',t(info[0])),() => {
       inspect(id);
       byId('close').focus({preventScroll:true});
     });
@@ -1033,7 +1090,7 @@ function positionKeyboardTargets() {
     const {button,node,label} = control;
     button.hidden = control.station !== inspected || !control.enabled();
     if (button.hidden) continue;
-    if (typeof label === 'function') button.textContent = label();
+    if (typeof label === 'function') button.textContent = t(label());
     controlBounds.setFromObject(node).getCenter(point);
     positionButton(button);
   }
@@ -1064,7 +1121,8 @@ function printLine(ctx, chars, x, y, size, ink) {
   ctx.textBaseline = 'middle';
   ctx.font = '700 ' + size + 'px Georgia';
   ctx.fillStyle = ink;
-  ctx.fillText(chars,x,y);
+  const width = Math.min(x,ctx.canvas.width-x)*1.92;
+  ctx.fillText(t(chars),x,y,width);
 }
 function paperTexture(title,lines) {
   return canvasTexture(720,440,(ctx,w,h) => {
@@ -1277,6 +1335,10 @@ function animate(time = performance.now()) {
 }
 const windowState = {angle,pitch:Math.atan2(8.5,11.5)};
 async function setup() {
+  Locale.apply(document.body);
+  document.title = t(stageRoom.title)+' — '+t('За закрытой дверью');
+  document.querySelector('meta[name=description]').content = t(byId('intro').querySelector('p').textContent);
+  renderKeyBalance();
   if (!levelAllowed) {
     location.replace(roomReturn.href);
     return;
@@ -1284,7 +1346,7 @@ async function setup() {
   try {
     renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true});
   } catch {
-    byId('loading').textContent = 'Браузер не запустил 3D. Открой файл в Chrome с включённым аппаратным ускорением.';
+    byId('loading').textContent = t('Браузер не запустил 3D. Открой файл в Chrome с включённым аппаратным ускорением.');
     return;
   }
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.65));
@@ -1356,6 +1418,7 @@ async function setup() {
     prepareControls();
     Campaign.storeVisit(roomId);
     update();
+    settleHintReward();
     if (replay) {
       try { history.replaceState(null,'',location.pathname+location.hash); } catch {}
     }
@@ -1366,7 +1429,7 @@ async function setup() {
     console.error(error);
     const message = MODEL_URL ? 'Комната не загрузилась. Проверь подключение и обнови страницу.' :
       'Комната не загрузилась. Проверь, что файл скопирован целиком.';
-    byId('loading').textContent = message;
+    byId('loading').textContent = t(message);
   }
 }
 setup();
