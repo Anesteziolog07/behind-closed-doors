@@ -93,6 +93,7 @@ const cabinetCode = [2, 6, 4];
 const inventory = {
   disk: ['Медный диск','projector','diskIn'],
   lens: ['Линза','projector','lensIn'],
+  fuse: ['Предохранитель','projector','fuseIn'],
   key: ['Ключ','exit','won'],
 };
 const inspectionSizes = {
@@ -123,15 +124,18 @@ const stations = {
 };
 const newGame = () => ({
   drawer:false, diskFound:false, cabinet:false, lensFound:false, diskIn:false, lensIn:false,
-  lit:false, lampOff:false, curtainsClosed:false, radioOn:false, chest:false, keyFound:false, won:false, digits:[0,0,0], marks:[0,0,0], view:0,
+  lit:false, lampOff:false, curtainsClosed:false, radioOn:false, chest:false, keyFound:false, won:false,
+  fuseFound:false, fuseIn:false, settings:[1,1], digits:[0,0,0], marks:[0,0,0], view:0,
 });
+const calibration = [2,3];
+const calibrated = () => calibration.every((value,i) => game.settings[i] === value);
 function resolvePuzzles() {
   let changed = false;
   if (!game.cabinet && cabinetCode.every((n,i) => game.digits[i] === n)) {
     game.cabinet = true;
     changed = true;
   }
-  if (!game.chest && signal.every((n,i) => game.marks[i] === n)) {
+  if (game.lit && !game.chest && signal.every((n,i) => game.marks[i] === n)) {
     game.chest = true;
     changed = true;
   }
@@ -151,7 +155,10 @@ function getHints() {
     [!game.diskFound, 'Осмотри верстак. Что может быть под столешницей?', 'Выдвинь ящик верстака и забери медный диск.'],
     [!game.cabinet, 'Под замком шкафа есть табличка. Где в комнате можно узнать номера бакенов?', 'Посмотри на карту у окна и набери номера бакенов от дальнего к ближнему.'],
     [!game.lensFound, 'В открытом шкафу что-то лежит.', 'Возьми линзу с полки шкафа.'],
-    [!game.lit, 'Рядом с ковром стоит фонарь с двумя пустыми гнёздами.', 'Установи диск и линзу в сигнальный фонарь, затем включи его.'],
+    [!game.fuseFound, 'В фонаре нет предохранителя. Осмотри оборудование со всех сторон.', 'Поверни рацию и сними запасной предохранитель с задней стенки.'],
+    [!game.diskIn || !game.lensIn || !game.fuseIn, 'Рядом с ковром стоит сигнальный фонарь.', 'Установи в фонарь диск, линзу и предохранитель.'],
+    [!game.lit && !calibrated(), 'На фонаре два регулятора. Смотритель записал их положения рядом с рабочим местом.', 'Посмотри снизу на подставку настольной лампы. Выставь на фонаре канал 2 и фильтр 3.'],
+    [!game.lit, 'Фонарь собран. На корпусе осталась красная кнопка.', 'Нажми красную кнопку сбоку на сигнальном фонаре.'],
     [!game.chest, 'Посмотри, куда направлен луч. Где в комнате есть такой замок?', 'Перенеси знаки с экрана на колёсики морского сундука слева направо.'],
     [!game.keyFound, 'Что осталось внутри открытого сундука?', 'Забери ключ со дна сундука.'],
     [!game.won, 'У тебя есть ключ. Поверни комнату и найди дверь.', 'Выбери ключ в инвентаре и нажми на дверь.'],
@@ -170,6 +177,13 @@ let sign;
 let glow;
 let beam;
 let outside;
+let spareFuse;
+let fittedFuse;
+let powerIndicator;
+const settingArt = [];
+function heldModel(item) {
+  return item === 'fuse' ? spareFuse : groups[item];
+}
 function numberTexture() {
   return canvasTexture(96,96,()=>{});
 }
@@ -220,14 +234,14 @@ function makeArt() {
   });
   plaque('cabinet',[-2.473,1.505,-.46],.88,.18,Math.PI/2,cabinetClue.texture);
   const note = new THREE.Mesh(new THREE.PlaneGeometry(.276,.199),
-    new THREE.MeshBasicMaterial({map:paperTexture('СИГНАЛ',['Линза собирает свет.','Диск задаёт рисунок.'])}));
+    new THREE.MeshBasicMaterial({map:paperTexture('СИГНАЛ',[
+      'Линза собирает свет.','Диск задаёт рисунок.','Запасной предохранитель','закреплён на рации.',
+    ])}));
   note.rotation.set(-Math.PI/2,0,.15);
   note.position.set(1.06,.901,-1.61);
   groups.drawer.add(note);
   const exitPlate = canvasTexture(224,96,(ctx,w,h) => printLine(ctx,'ВЫХОД',w/2,h/2,49,'#eed49d'));
   plaque('exit',[2.846,1.91,-.72],.42,.18,-Math.PI/2,exitPlate.texture);
-  const projectorPlate = canvasTexture(224,85,(ctx,w,h) => printLine(ctx,'СИГНАЛ',w/2,h/2,38,'#283836'));
-  plaque('projector',[.96,.93,.437],.30,.09,Math.PI,projectorPlate.texture);
   const screenArt = canvasTexture(560,300,(ctx,w,h) => {
     const lit = ctx.createRadialGradient(w*.48,h*.52,5,w*.48,h*.52,w*.52);
     lit.addColorStop(0,'#fff7c9');
@@ -298,6 +312,17 @@ function updateRoom() {
   if (beam) beam.visible = game.lit && wallVisible('south',angle);
   if (glow) glow.intensity = game.lit ? 1.7 : 0;
   if (outside) outside.visible = game.won;
+  spareFuse.visible = !game.fuseFound;
+  fittedFuse.visible = game.fuseIn;
+  powerIndicator.material.color.set(game.lit ? 0x7affca :
+    game.diskIn && game.lensIn && game.fuseIn && calibrated() ? 0xe6bc68 : 0x4f342b);
+  settingArt.forEach(({ctx,w,h,texture},index) => {
+    ctx.fillStyle = '#203435';
+    ctx.fillRect(0,0,w,h);
+    printLine(ctx,index === 0 ? 'КАНАЛ' : 'ФИЛЬТР',w/2,22,17,'#e1caa0');
+    printLine(ctx,game.settings[index],w/2,64,44,'#fff0c4');
+    texture.needsUpdate = true;
+  });
   needsShadow = true;
 }
 function updateModels(ease) {
@@ -415,6 +440,7 @@ function prepareModels() {
   lidPivot = pivotAt(groups.caseLid,[-1.79,.79,2.48]);
   radioPivot = pivotAt(groups.radioDial,[2.57,2.23,1.91]);
   makeArt();
+  prepareCalibration();
   prepareWindow();
   applyDeckTexture();
   lampLight = new THREE.PointLight(0xffbe72,2.2,2.5,1.8);
@@ -426,6 +452,64 @@ function prepareModels() {
   radioIndicator = new THREE.Mesh(new THREE.SphereGeometry(.021,10,8),new THREE.MeshBasicMaterial());
   radioIndicator.position.set(2.505,2.28,1.877);
   groups.radio.add(radioIndicator);
+}
+
+function prepareCalibration() {
+  if (game.lit && !game.fuseIn) {
+    game.fuseFound = game.fuseIn = true;
+    game.settings = [...calibration];
+  }
+  const brass = new THREE.MeshStandardMaterial({color:0xb38b58,metalness:.52,roughness:.36});
+  const ceramic = new THREE.MeshStandardMaterial({color:0xe9e0c3,roughness:.32});
+  const socketMat = new THREE.MeshStandardMaterial({color:0x26373b,roughness:.6});
+  function makeFuse(parent,x,y,z,rotation) {
+    const fuse = new THREE.Group();
+    fuse.position.set(x,y,z);
+    fuse.rotation.z = rotation;
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(.026,.026,.13,20),ceramic);
+    fuse.add(body);
+    for (const offset of [-.070,.070]) {
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(.029,.029,.035,20),brass);
+      cap.position.y = offset;
+      fuse.add(cap);
+    }
+    groups[parent].add(fuse);
+    return fuse;
+  }
+  const clip = new THREE.Mesh(new THREE.BoxGeometry(.035,.21,.115),socketMat);
+  clip.position.set(2.984,2.218,2.065);
+  groups.radio.add(clip);
+  spareFuse = makeFuse('radio',3.024,2.218,2.065,0);
+  const socket = new THREE.Mesh(new THREE.BoxGeometry(.20,.08,.046),socketMat);
+  socket.position.set(.96,.915,.442);
+  groups.projector.add(socket);
+  fittedFuse = makeFuse('projector',.96,.915,.473,Math.PI/2);
+  const calibrationNote = canvasTexture(400,294,(ctx,w,h) => {
+    ctx.fillStyle = '#e0cba0';
+    ctx.fillRect(0,0,w,h);
+    ctx.strokeStyle = '#68533d';
+    ctx.lineWidth = 5;
+    ctx.strokeRect(12,12,w-24,h-24);
+    printLine(ctx,'НАСТРОЙКА',w/2,57,38,'#654e36');
+    printLine(ctx,'Канал 2',w/2,132,62,'#303a3a');
+    printLine(ctx,'Фильтр 3',w/2,218,62,'#303a3a');
+  });
+  const note = new THREE.Mesh(new THREE.PlaneGeometry(.254,.189),
+    new THREE.MeshBasicMaterial({map:calibrationNote.texture}));
+  note.position.set(.27,1.125,-2.27);
+  note.rotation.x = Math.PI/2;
+  groups.lamp.add(note);
+  for (const x of [.699,1.219]) {
+    const bezel = new THREE.Mesh(new THREE.BoxGeometry(.20,.16,.026),brass);
+    bezel.position.set(x,.917,.413);
+    groups.projector.add(bezel);
+    const art = canvasTexture(120,98,()=>{});
+    settingArt.push(art);
+    plaque('projector',[x,.917,.429],.177,.141,0,art.texture);
+  }
+  powerIndicator = new THREE.Mesh(new THREE.SphereGeometry(.021,14,8),new THREE.MeshBasicMaterial());
+  powerIndicator.position.set(1.305,1.275,.106);
+  groups.projector.add(powerIndicator);
 }
 
 function prepareControls() {
@@ -469,11 +553,26 @@ function prepareControls() {
     () => game.cabinet && !game.lensFound);
   box('projector','projector',[.96,1.432,.081],[.29,.085,.29],'Установить диск',() => useAt('disk'),() => held('disk'));
   box('projector','projector',[.96,1.20,.506],[.34,.35,.085],'Установить линзу',() => useAt('lens'),() => held('lens'));
+  bindControl(spareFuse,'radio','Взять предохранитель',() => take('fuse'),() => !game.fuseFound);
+  box('projector','projector',[.96,.915,.463],[.20,.103,.08],'Установить предохранитель',
+    () => useAt('fuse'),() => held('fuse'));
+  [.699,1.219].forEach((x,i) => {
+    box('projector','projector',[x,.917,.447],[.202,.16,.05],
+      () => (i===0 ? 'Канал ' : 'Фильтр ')+game.settings[i],() => {
+        game.settings[i] = game.settings[i]%4+1;
+        playEffect('switch');
+        update();
+      },() => !game.lit);
+  });
   box('projector','projector',[1.301,1.19,.105],[.095,.148,.16],'Включить фонарь',() => {
+    if (!game.diskIn || !game.lensIn || !game.fuseIn || !calibrated()) {
+      playEffect('switch');
+      return;
+    }
     game.lit = true;
     playEffect('switch');
     update();
-  },() => game.diskIn && game.lensIn && !game.lit);
+  },() => !game.lit);
 
   [-1.49,-1.79,-2.09].forEach((x,i) => {
     box('case','case',[x,.48,1.377],[.225,.205,.065],() => 'Символ '+(i+1)+': '+symbols[game.marks[i]],() => {
@@ -518,6 +617,7 @@ const save = () => {
 };
 let selected = '';
 let inspected = '';
+let orbitLearned = false;
 let visitStarted = Object.keys(newGame()).some(k => typeof game[k] === 'boolean' && game[k]);
 let lastHint = '';
 let hintLevel = 0;
@@ -579,6 +679,13 @@ function renderInventory() {
     title.textContent = inventory[item][0];
     button.append(shape,title);
     button.onclick = () => {
+      if (inspected === 'held') {
+        selected = item;
+        showHeldModel(heldModel(item));
+        inspect('held');
+        renderInventory();
+        return;
+      }
       selected = selected === item ? '' : item;
       renderInventory();
     };
@@ -586,9 +693,15 @@ function renderInventory() {
   });
   row.replaceChildren(...buttons);
   byId('emptyInventory').hidden = owned.length !== 0;
-  byId('inventoryHelp').textContent = selected ? 'Укажи место в комнате' : '';
+  byId('inventoryHelp').textContent = selected ? 'Укажи место' : '';
+  byId('inspectItem').hidden = !selected || inspected === 'held';
   if (focusedItem) buttons.find(button => button.dataset.item === focusedItem)?.focus({preventScroll:true});
 }
+byId('inspectItem').onclick = () => {
+  if (!selected || !held(selected)) return;
+  showHeldModel(heldModel(selected));
+  inspect('held');
+};
 function update() {
   resolvePuzzles();
   save();
@@ -601,21 +714,32 @@ function take(item) {
 }
 function inspect(id) {
   if (!room) return;
+  resetInspectionOrbit();
+  inspectionOrbit.pitch = Math.atan2(inspectionElevations[id] ?? 4.9,11.5);
   inspected = id;
+  byId('inspectItem').hidden = !selected || id === 'held';
+  byId('inventoryHelp').hidden = id === 'held';
   needsShadow = true;
   visitStarted = true;
   byId('close').hidden = false;
+  byId('orbitHelp').hidden = orbitLearned;
   byId('left').disabled = byId('right').disabled = true;
+  const name = id === 'held' ? inventory[selected][0] : stations[id][0];
   const clue = inspectionClues[id]?.();
-  byId('inspectionName').textContent = clue ? stations[id][0]+'. '+clue : stations[id][0];
+  byId('inspectionName').textContent = [name,clue,'Перетяни или нажми стрелку, чтобы повернуть.'].filter(Boolean).join(' ');
   stage.classList.add('inspecting');
   byId('intro').hidden = true;
 }
 function closeInspect(restoreFocus = false) {
   const previous = inspected;
   inspected = '';
+  if (previous === 'held') inventoryDisplay.visible = false;
+  resetInspectionOrbit();
   needsShadow = true;
   byId('close').hidden = true;
+  byId('orbitHelp').hidden = true;
+  byId('inspectItem').hidden = !selected;
+  byId('inventoryHelp').hidden = false;
   byId('left').disabled = byId('right').disabled = false;
   byId('inspectionName').textContent = '';
   stage.classList.remove('inspecting');
@@ -623,6 +747,7 @@ function closeInspect(restoreFocus = false) {
     keyboardTargets[previous].hidden = false;
     keyboardTargets[previous].focus({preventScroll:true});
   }
+  if (restoreFocus && previous === 'held' && selected) byId('inspectItem').focus({preventScroll:true});
 }
 byId('close').onclick = () => closeInspect(true);
 
@@ -689,6 +814,10 @@ let targetAngle = angle;
 let room;
 let renderer;
 let drag;
+const inspectionOrbit = {yaw:0,pitch:0};
+const isolatedObjects = new Set();
+const stationRoots = {};
+let orbitingObject = false;
 const fingers = new Map();
 let pinch = null;
 let needsShadow = true;
@@ -696,6 +825,8 @@ let aspect = 1;
 let halfHeight = 4.6;
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const scene = new THREE.Scene();
+const inventoryDisplay = new THREE.Group();
+inventoryDisplay.visible = false;
 const camera = new THREE.OrthographicCamera(-4,4,4,-4,.1,120);
 const orthoAim = new THREE.Vector3(0,1.10,0);
 const orbit = new THREE.Vector3();
@@ -707,6 +838,7 @@ const keyboardTargets = {};
 const objectControls = [];
 const rotationNormals = {north:[0,-1],south:[0,1],west:[-1,0],east:[1,0]};
 const focusPositions = Object.fromEntries(Object.entries(stations).map(([id, info]) => [id, new THREE.Vector3(...info[1])]));
+focusPositions.held = new THREE.Vector3(0,1.3,0);
 const isNear = (a,b) => Math.abs(a-b) < .001;
 
 function wallVisible(wall, viewAngle) {
@@ -726,9 +858,30 @@ byId('right').onclick = () => turn(1);
 document.addEventListener('keydown', event => {
   if (modal.open) return;
   if (event.key === 'Escape' && inspected) closeInspect(true);
+  if (inspected && ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)) {
+    event.preventDefault();
+    rotateInspection(
+      inspectionOrbit.yaw + ({ArrowLeft:.40,ArrowRight:-.40}[event.key] ?? 0),
+      inspectionOrbit.pitch + ({ArrowUp:.28,ArrowDown:-.28}[event.key] ?? 0),
+    );
+    return;
+  }
   if (event.key === 'ArrowLeft') turn(-1);
   if (event.key === 'ArrowRight') turn(1);
 });
+function resetInspectionOrbit() {
+  inspectionOrbit.yaw = inspectionOrbit.pitch = 0;
+  orbitingObject = false;
+}
+function rotateInspection(yaw,pitch) {
+  if (!orbitLearned) {
+    orbitLearned = true;
+    byId('orbitHelp').hidden = true;
+  }
+  inspectionOrbit.yaw = yaw;
+  inspectionOrbit.pitch = THREE.MathUtils.clamp(pitch,-1.52,1.52);
+  orbitingObject = true;
+}
 function fingerDistance() {
   const [a,b] = fingers.values();
   return Math.hypot(a.x-b.x,a.y-b.y);
@@ -740,14 +893,15 @@ canvas.addEventListener('pointerdown', event => {
     fingers.set(event.pointerId,{x:event.clientX,y:event.clientY});
     if (fingers.size === 2) {
       pinch = {distance:fingerDistance(), closes:Boolean(inspected)};
-      if (drag?.moved) targetAngle = drag.angle;
+      if (drag?.moved && !drag.station) targetAngle = drag.angle;
       drag = null;
       canvas.classList.remove('dragging');
     }
     if (pinch) return;
   }
   if (drag) return;
-  drag = {id:event.pointerId,x:event.clientX,y:event.clientY,angle:targetAngle,moved:false};
+  drag = {id:event.pointerId,x:event.clientX,y:event.clientY,angle:targetAngle,moved:false,
+    station:inspected,yaw:inspectionOrbit.yaw,pitch:inspectionOrbit.pitch};
 });
 canvas.addEventListener('pointermove', event => {
   const finger = fingers.get(event.pointerId);
@@ -764,11 +918,12 @@ canvas.addEventListener('pointermove', event => {
   }
   if (drag?.id !== event.pointerId) return;
   const dx = event.clientX - drag.x;
-  if (Math.hypot(dx,event.clientY-drag.y) > 7) drag.moved = true;
-  if (drag.moved && !inspected) {
-    canvas.classList.add('dragging');
-    targetAngle = drag.angle + dx*.010;
-  }
+  const dy = event.clientY - drag.y;
+  if (Math.hypot(dx,dy) > 7) drag.moved = true;
+  if (!drag.moved || drag.station !== inspected) return;
+  canvas.classList.add('dragging');
+  if (inspected) rotateInspection(drag.yaw+dx*.012,drag.pitch+dy*.010);
+  else targetAngle = drag.angle+dx*.010;
 });
 function stopDrag(event, canceled) {
   fingers.delete(event.pointerId);
@@ -777,13 +932,13 @@ function stopDrag(event, canceled) {
     return;
   }
   if (drag?.id !== event.pointerId) return;
-  if (drag.moved && !inspected) {
+  if (drag.moved && !inspected && !drag.station) {
     const dx = event.clientX - drag.x;
     let step = Math.round((drag.angle-targetAngle)/quarterTurn);
     if (!canceled && !step && Math.abs(dx) > 32) step = -Math.sign(dx);
     targetAngle = drag.angle;
     turn(canceled ? 0 : step);
-  } else if (!drag.moved && !canceled) {
+  } else if (!drag.moved && !canceled && drag.station === inspected) {
     hitTest(event);
   }
   drag = null;
@@ -944,38 +1099,109 @@ function fit() {
 let previousTime = 0;
 let firstFrame = true;
 const focusTarget = new THREE.Vector3();
+const objectBounds = new THREE.Box3();
+const meshBounds = new THREE.Box3();
+const boundsSize = new THREE.Vector3();
+let isolatedRoot = '';
 const closeAngles = {north:.19,west:Math.PI/2-.20,south:Math.PI+.19,east:-Math.PI/2+.19};
+function showHeldModel(source) {
+  inventoryDisplay.clear();
+  inventoryDisplay.position.set(0,0,0);
+  source.updateWorldMatrix(true,true);
+  source.traverse(node => {
+    if (!node.isMesh || node.userData.hitOnly) return;
+    const copy = new THREE.Mesh(node.geometry,node.material);
+    copy.matrixAutoUpdate = false;
+    copy.matrix.copy(node.matrixWorld);
+    inventoryDisplay.add(copy);
+  });
+  objectBounds.setFromObject(inventoryDisplay).getCenter(focusTarget);
+  inventoryDisplay.position.copy(focusPositions.held).sub(focusTarget);
+  inventoryDisplay.visible = true;
+}
+function restoreInspectionScene() {
+  for (const object of isolatedObjects) object.visible = true;
+  isolatedObjects.clear();
+}
+function isolateInspectionScene() {
+  const selectedRoots = stationRoots[inspected];
+  for (const node of room.children) {
+    if (selectedRoots.has(node) || !node.visible) continue;
+    isolatedObjects.add(node);
+    node.visible = false;
+  }
+  for (const node of scene.children) {
+    if (node.isLight || node === room || !node.visible) continue;
+    isolatedObjects.add(node);
+    node.visible = false;
+  }
+  if (!needsShadow) return;
+  objectBounds.makeEmpty();
+  for (const root of selectedRoots) {
+    root.updateMatrixWorld(true);
+    root.traverseVisible(node => {
+      if (!node.isMesh || node.userData.hitOnly) return;
+      if (!node.geometry.boundingBox) node.geometry.computeBoundingBox();
+      meshBounds.copy(node.geometry.boundingBox).applyMatrix4(node.matrixWorld);
+      objectBounds.union(meshBounds);
+    });
+  }
+}
 function animate(time = performance.now()) {
   requestAnimationFrame(animate);
   if (!room) return;
   const dt = Math.min(140,time - previousTime);
   previousTime = time;
   const ease = firstFrame || reducedMotion ? 1 : 1 - Math.exp(-dt / 105);
-  const wall = inspected && stations[inspected][2];
-  const desired = inspected ? (inspectionAngles[inspected] ?? closeAngles[wall] ?? targetAngle) : targetAngle;
+  const wall = stations[inspected]?.[2];
+  restoreInspectionScene();
+  const inspectingHeld = inspected === 'held';
+  const isolated = orbitingObject || inspectingHeld ? inspected : '';
+  if (isolatedRoot !== isolated) {
+    isolatedRoot = isolated;
+    needsShadow = true;
+  }
+  const desired = inspected ? (inspectingHeld ? .45 : inspectionAngles[inspected] ?? closeAngles[wall] ?? targetAngle)
+    + inspectionOrbit.yaw : targetAngle;
   const difference = desired-windowState.angle;
   const nearAngle = windowState.angle + Math.atan2(Math.sin(difference),Math.cos(difference));
   const angleMoved = approach(windowState,'angle',nearAngle,drag?.moved ? Math.max(.36,ease) : ease);
   angle = windowState.angle;
+  const pitch = inspected ? (orbitingObject ? inspectionOrbit.pitch :
+    Math.atan2(inspectionElevations[inspected] ?? 4.9,11.5)) : Math.atan2(8.5,11.5);
+  const pitchMoved = approach(windowState,'pitch',pitch,drag?.moved ? Math.max(.36,ease) : ease);
   for (const [wall, names] of Object.entries(rotatedSurfaces)) {
     const show = wallVisible(wall,angle);
-    if (groups[wall].visible !== show) needsShadow = true;
-    for (const name of names) groups[name].visible = show;
+    for (const name of names) {
+      const visible = show || Boolean(stations[isolated]?.[3].includes(name));
+      if (name === wall && groups[name].visible !== visible) needsShadow = true;
+      groups[name].visible = visible;
+    }
   }
   updateModels(ease);
+  if (isolated) isolateInspectionScene();
   const mobile = stage.clientWidth <= 760;
   focusTarget.set(0,mobile ? 1.12 : 1.32,0);
   const radius = 11.5;
-  orbit.set(Math.sin(angle)*radius,inspected ? (inspectionElevations[inspected] ?? 4.9) : 8.5,Math.cos(angle)*radius);
+  const horizontal = Math.cos(windowState.pitch)*radius;
+  orbit.set(Math.sin(angle)*horizontal,Math.sin(windowState.pitch)*radius,Math.cos(angle)*horizontal);
   let zoom = Math.max(4.06,4.95/aspect);
   if (inspected) {
     focusTarget.copy(focusPositions[inspected]);
-    const [radiusX,radiusY] = inspectionSizes[inspected] ?? [1.12,.64];
+    const [radiusX,radiusY] = inspectingHeld ? [.15,.14] : inspectionSizes[inspected] ?? [1.12,.64];
     zoom = Math.max(radiusX/aspect,radiusY) * (mobile ? 1 : 1.15);
+    if (isolated && !objectBounds.isEmpty()) {
+      objectBounds.getCenter(focusTarget);
+      objectBounds.getSize(boundsSize).multiplyScalar(.5);
+      const width = Math.abs(Math.cos(angle))*boundsSize.x + Math.abs(Math.sin(angle))*boundsSize.z;
+      const depth = Math.abs(Math.sin(angle))*boundsSize.x + Math.abs(Math.cos(angle))*boundsSize.z;
+      const height = Math.abs(Math.cos(windowState.pitch))*boundsSize.y + Math.abs(Math.sin(windowState.pitch))*depth;
+      zoom = Math.max(zoom,width*1.14/aspect,height*1.27);
+    }
   }
   const focusMoved = orthoAim.distanceToSquared(focusTarget) > .000001;
   const zoomMoved = !isNear(halfHeight,zoom);
-  if (!angleMoved && !focusMoved && !zoomMoved && !needsShadow) return;
+  if (!angleMoved && !pitchMoved && !focusMoved && !zoomMoved && !needsShadow) return;
   orthoAim.lerp(focusTarget,ease);
   halfHeight = THREE.MathUtils.lerp(halfHeight,zoom,ease);
   camera.left = -halfHeight*aspect;
@@ -994,7 +1220,7 @@ function animate(time = performance.now()) {
   renderer.render(scene,camera);
   firstFrame = false;
 }
-const windowState = {angle};
+const windowState = {angle,pitch:Math.atan2(8.5,11.5)};
 async function setup() {
   if (!levelAllowed) {
     location.replace(roomReturn.href);
@@ -1055,13 +1281,22 @@ async function setup() {
     room = data.scene;
     scene.add(room);
     for (const child of room.children) groups[child.name] = child;
-    for (const [id, info] of Object.entries(stations)) {
-      for (const name of info[3]) groups[name].userData.station = id;
-    }
+    room.add(inventoryDisplay);
+    stationRoots.held = new Set([inventoryDisplay]);
     room.traverse(object => {
       if (object.isMesh) object.castShadow = object.receiveShadow = !object.name.includes('_grain');
     });
     prepareModels();
+    for (const [id, info] of Object.entries(stations)) {
+      const roots = new Set();
+      for (const name of info[3]) {
+        let node = groups[name];
+        node.userData.station = id;
+        while (node.parent !== room) node = node.parent;
+        roots.add(node);
+      }
+      stationRoots[id] = roots;
+    }
     makeKeyboardTargets();
     prepareControls();
     Campaign.storeVisit(roomId);
