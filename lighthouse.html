@@ -20,6 +20,7 @@
 </head>
 <body class="lighthouse" data-room="lighthouse">
 <main class="game" id="game">
+  <img class="landscape" src="assets/backdrop-coast.jpg" alt="" aria-hidden="true">
   <header class="top">
     <div class="brand">
       <span class="brand-mark" aria-hidden="true"><i></i></span>
@@ -32,7 +33,6 @@
     </nav>
   </header>
   <div class="stage" id="stage" aria-label="Трёхмерная комната">
-    <img class="landscape" src="assets/backdrop-coast.jpg" alt="" aria-hidden="true">
     <canvas id="scene" aria-hidden="true"></canvas>
     <div id="keyboardTargets" class="keyboard-targets" aria-label="Предметы в комнате"></div>
     <p id="loading" class="loading" role="status">Собираем комнату…</p>
@@ -44,15 +44,11 @@
     <p id="inspectionName" class="visually-hidden" aria-live="polite"></p>
   </div>
   <footer class="bottom">
-    <section class="inventory" aria-labelledby="inventoryTitle">
-      <div class="inventory-head">
-        <strong id="inventoryTitle">Инвентарь</strong>
-        <span id="inventoryHelp" aria-live="polite"></span>
-        <button id="inspectItem" class="inventory-inspect" type="button" hidden>Осмотреть</button>
-      </div>
+    <section id="inventory" class="inventory" aria-label="Инвентарь" hidden>
       <div id="items" class="items"></div>
-      <p id="emptyInventory" class="inventory-empty">Пусто</p>
+      <button id="inspectItem" class="utility inventory-inspect" type="button" aria-label="Осмотреть выбранный предмет" title="Осмотреть выбранный предмет" hidden><span aria-hidden="true"></span></button>
     </section>
+    <p id="inventoryStatus" class="visually-hidden" role="status"></p>
     <div class="room-controls">
       <button id="left" class="utility square" aria-label="Повернуть налево" title="Повернуть налево" type="button">↶</button>
       <strong id="angleLabel" class="view-info">Северо-запад</strong>

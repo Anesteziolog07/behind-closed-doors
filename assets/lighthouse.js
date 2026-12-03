@@ -669,15 +669,16 @@ function renderInventory() {
   const buttons = owned.map(item => {
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = 'item' + (selected === item ? ' selected' : '');
+    button.className = 'item';
     button.dataset.item = item;
     button.setAttribute('aria-pressed', String(selected === item));
-    const shape = document.createElement('i');
-    shape.className = 'item-icon ' + item;
-    shape.setAttribute('aria-hidden','true');
-    const title = document.createElement('span');
-    title.textContent = inventory[item][0];
-    button.append(shape,title);
+    button.setAttribute('aria-label',inventory[item][0]);
+    button.title = inventory[item][0];
+    const image = new Image();
+    image.alt = '';
+    image.draggable = false;
+    image.src = itemThumbnail(item);
+    button.append(image);
     button.onclick = () => {
       if (inspected === 'held') {
         selected = item;
@@ -692,8 +693,7 @@ function renderInventory() {
     return button;
   });
   row.replaceChildren(...buttons);
-  byId('emptyInventory').hidden = owned.length !== 0;
-  byId('inventoryHelp').textContent = selected ? 'Укажи место' : '';
+  byId('inventory').hidden = owned.length === 0;
   byId('inspectItem').hidden = !selected || inspected === 'held';
   if (focusedItem) buttons.find(button => button.dataset.item === focusedItem)?.focus({preventScroll:true});
 }
@@ -711,6 +711,13 @@ function update() {
 function take(item) {
   game[item + 'Found'] = true;
   update();
+  byId('inventoryStatus').textContent = 'Подобрано: ' + inventory[item][0];
+  if (!reducedMotion) {
+    byId('items').querySelector('[data-item="' + item + '"]')?.animate([
+      {opacity:.25,transform:'translateY(9px) scale(.85)'},
+      {opacity:1,transform:'translateY(0) scale(1)'},
+    ],{duration:240,easing:'ease-out'});
+  }
 }
 function inspect(id) {
   if (!room) return;
@@ -718,7 +725,6 @@ function inspect(id) {
   inspectionOrbit.pitch = Math.atan2(inspectionElevations[id] ?? 4.9,11.5);
   inspected = id;
   byId('inspectItem').hidden = !selected || id === 'held';
-  byId('inventoryHelp').hidden = id === 'held';
   needsShadow = true;
   visitStarted = true;
   byId('close').hidden = false;
@@ -739,7 +745,6 @@ function closeInspect(restoreFocus = false) {
   byId('close').hidden = true;
   byId('orbitHelp').hidden = true;
   byId('inspectItem').hidden = !selected;
-  byId('inventoryHelp').hidden = false;
   byId('left').disabled = byId('right').disabled = false;
   byId('inspectionName').textContent = '';
   stage.classList.remove('inspecting');
@@ -778,6 +783,7 @@ function reset() {
   visitStarted = false;
   lastHint = '';
   hintLevel = 0;
+  byId('inventoryStatus').textContent = '';
   byId('intro').hidden = false;
   closeInspect();
   targetAngle = angle = windowState.angle = firstAngle;
@@ -1104,20 +1110,69 @@ const meshBounds = new THREE.Box3();
 const boundsSize = new THREE.Vector3();
 let isolatedRoot = '';
 const closeAngles = {north:.19,west:Math.PI/2-.20,south:Math.PI+.19,east:-Math.PI/2+.19};
-function showHeldModel(source) {
-  inventoryDisplay.clear();
-  inventoryDisplay.position.set(0,0,0);
+function copyItemMeshes(source,target) {
   source.updateWorldMatrix(true,true);
   source.traverse(node => {
     if (!node.isMesh || node.userData.hitOnly) return;
     const copy = new THREE.Mesh(node.geometry,node.material);
     copy.matrixAutoUpdate = false;
     copy.matrix.copy(node.matrixWorld);
-    inventoryDisplay.add(copy);
+    target.add(copy);
   });
+}
+function showHeldModel(source) {
+  inventoryDisplay.clear();
+  inventoryDisplay.position.set(0,0,0);
+  copyItemMeshes(source,inventoryDisplay);
   objectBounds.setFromObject(inventoryDisplay).getCenter(focusTarget);
   inventoryDisplay.position.copy(focusPositions.held).sub(focusTarget);
   inventoryDisplay.visible = true;
+}
+const itemThumbnails = new Map();
+function itemThumbnail(item) {
+  if (itemThumbnails.has(item)) return itemThumbnails.get(item);
+  const model = new THREE.Group();
+  copyItemMeshes(heldModel(item),model);
+  const bounds = new THREE.Box3().setFromObject(model);
+  const sphere = bounds.getBoundingSphere(new THREE.Sphere());
+  model.position.copy(sphere.center).negate();
+  const display = new THREE.Group();
+  display.add(model);
+  display.rotation.z = item === 'fuse' ? -.32 : 0;
+  const preview = new THREE.Scene();
+  preview.add(display,new THREE.HemisphereLight(0xfff7e8,0x899c9e,1.35));
+  const light = new THREE.DirectionalLight(0xffe6c6,1.65);
+  light.position.set(-2,4,3);
+  preview.add(light);
+  const radius = sphere.radius*1.12;
+  const thumbnailCamera = new THREE.OrthographicCamera(-radius,radius,radius,-radius,.1,15);
+  thumbnailCamera.position.set(2,4,4);
+  thumbnailCamera.lookAt(0,0,0);
+  const size = 144;
+  const target = new THREE.WebGLRenderTarget(size,size);
+  target.texture.encoding = THREE.sRGBEncoding;
+  const pixels = new Uint8Array(size*size*4);
+  const previous = renderer.getRenderTarget();
+  try {
+    renderer.setRenderTarget(target);
+    renderer.render(preview,thumbnailCamera);
+    renderer.readRenderTargetPixels(target,0,0,size,size,pixels);
+  } finally {
+    renderer.setRenderTarget(previous);
+    target.dispose();
+  }
+  const image = document.createElement('canvas');
+  image.width = image.height = size;
+  const ctx = image.getContext('2d');
+  const bitmap = ctx.createImageData(size,size);
+  for (let row=0; row<size; row++) {
+    const start = (size-1-row)*size*4;
+    bitmap.data.set(pixels.subarray(start,start+size*4),row*size*4);
+  }
+  ctx.putImageData(bitmap,0,0);
+  const url = image.toDataURL();
+  itemThumbnails.set(item,url);
+  return url;
 }
 function restoreInspectionScene() {
   for (const object of isolatedObjects) object.visible = true;
@@ -1314,5 +1369,4 @@ async function setup() {
     byId('loading').textContent = message;
   }
 }
-renderInventory();
 setup();
