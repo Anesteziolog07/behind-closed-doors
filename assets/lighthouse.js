@@ -1,7 +1,7 @@
 const MODEL = "";
 const MODEL_URL = "assets/room.glb";
 const COAST = "assets/coast.jpg";
-const SOUND_FILES = {"tap-a": "assets/sounds/tap-a.wav", "tap-b": "assets/sounds/tap-b.wav", "switch": "assets/sounds/switch.wav", "drawer": "assets/sounds/drawer.wav", "door": "assets/sounds/door.wav", "radio": "assets/sounds/radio.wav", "bell": "assets/sounds/bell.wav"};
+const SOUND_FILES = {"tap-a": "assets/sounds/tap-a.wav", "tap-b": "assets/sounds/tap-b.wav", "switch": "assets/sounds/switch.wav", "drawer": "assets/sounds/drawer.wav", "door": "assets/sounds/door.wav", "radio": "assets/sounds/radio.wav", "bell": "assets/sounds/bell.wav", "purr": "assets/sounds/purr.wav"};
 'use strict';
 
 const byId = id => document.getElementById(id);
@@ -90,6 +90,31 @@ document.addEventListener('click',event => {
 const symbols = ['○', '≈', '◇', '△'];
 const signal = [1, 0, 2];
 const cabinetCode = [2, 6, 4];
+const doorway = [2.94,1.37,-.72];
+const windowWeather = 'rain';
+const fixedInspections = ['porthole'];
+const decorActions = {
+  bell() {
+    bellPressedUntil = performance.now()+125;
+    playEffect('bell');
+    needsShadow = true;
+  },
+  cat() {
+    if (performance.now()<catPurrUntil) return;
+    catPurrUntil = performance.now()+3000;
+    playEffect('purr');
+    needsShadow = true;
+  },
+};
+const allRelays = 0x1ff;
+const relaySwitches = Array.from({length:9},(_,index) => {
+  const row = Math.floor(index/3);
+  const column = index%3;
+  return [index,...(row>0?[index-3]:[]),...(row<2?[index+3]:[]),
+    ...(column>0?[index-1]:[]),...(column<2?[index+1]:[])].reduce((mask,bit) => mask | 1<<bit,0);
+});
+const stormRelays = [0,2,4,6,7].reduce((mask,index) => mask^relaySwitches[index],allRelays);
+const latchOrder = [1,2,0];
 const inventory = {
   disk: ['Медный диск','projector','diskIn'],
   lens: ['Линза','projector','lensIn'],
@@ -99,11 +124,11 @@ const inventory = {
 const inspectionSizes = {
   desk:[.91,.54], chart:[1.00,.58], porthole:[1.03,.86],
   cabinet:[.89,.74], projector:[.50,.50], screen:[1.11,.63],
-  case:[.87,.74], exit:[.77,1.20], lamp:[.46,.46], radio:[.42,.34], bell:[.30,.26],
+  case:[.87,.74], exit:[.77,1.20], lamp:[.46,.46], radio:[.42,.34], relay:[.55,.60],
 };
-const inspectionAngles = {projector:.61};
+const inspectionAngles = {projector:.61,relay:-Math.PI/2,porthole:0};
 const inspectionElevations = {desk:12,chart:2.5,porthole:3.0,cabinet:3.6,
-  projector:8.9,screen:2.6,case:8.3,exit:3.8,lamp:7.8,radio:3.4,bell:9.1};
+  projector:8.9,screen:2.6,case:8.3,exit:3.8,lamp:7.8,radio:3.4,relay:0};
 const inspectionClues = {
   chart:() => 'От открытого моря к берегу расположены бакены 2, 6 и 4.',
   cabinet:() => !game.cabinet ? 'От дальнего бакена к берегу.' : '',
@@ -120,12 +145,15 @@ const stations = {
   exit: ['Выход', [2.73,1.28,-.23], 'east', ['exit','exitFrame']],
   lamp: ['Настольная лампа', [.40,1.48,-2.07], 'north', ['lamp']],
   radio: ['Рация', [2.56,2.22,2.08], 'east', ['radio','radioDial']],
+  relay: ['Панель питания', [2.74,2.00,.69], 'east', ['relay']],
   bell: ['Звонок', [-2.76,1.23,1.37], 'west', ['bell','bellPlunger']],
+  cat: ['Погладить кошку', [-1.61,.25,-.51], null, ['cat']],
 };
 const newGame = () => ({
   drawer:false, diskFound:false, cabinet:false, lensFound:false, diskIn:false, lensIn:false,
   lit:false, lampOff:false, curtainsClosed:false, radioOn:false, chest:false, keyFound:false, won:false,
-  fuseFound:false, fuseIn:false, settings:[1,1], digits:[0,0,0], marks:[0,0,0], view:0,
+  fuseFound:false, fuseIn:false, settings:[1,1], relayMask:stormRelays, relayTouched:false, latchStage:0,
+  digits:[0,0,0], marks:[0,0,0], view:0,
 });
 const calibration = [2,3];
 const calibrated = () => calibration.every((value,i) => game.settings[i] === value);
@@ -158,9 +186,11 @@ function getHints() {
     [!game.fuseFound, 'В фонаре нет предохранителя. Осмотри оборудование со всех сторон.', 'Поверни рацию и сними запасной предохранитель с задней стенки.', 'fuse'],
     [!game.diskIn || !game.lensIn || !game.fuseIn, 'Рядом с ковром стоит сигнальный фонарь.', 'Установи в фонарь диск, линзу и предохранитель.', 'assemble'],
     [!game.lit && !calibrated(), 'На фонаре два регулятора. Смотритель записал их положения рядом с рабочим местом.', 'Посмотри снизу на подставку настольной лампы. Выставь на фонаре канал 2 и фильтр 3.', 'calibrate'],
+    [game.relayMask!==allRelays,'Проверь питание у двери. Одна кнопка меняет несколько ламп.','Зажги все девять ламп. Нажатие переключает выбранную лампу и соседние по вертикали и горизонтали.','relay'],
     [!game.lit, 'Фонарь собран. На корпусе осталась красная кнопка.', 'Нажми красную кнопку сбоку на сигнальном фонаре.', 'switch'],
     [!game.chest, 'Посмотри, куда направлен луч. Где в комнате есть такой замок?', 'Перенеси знаки с экрана на колёсики морского сундука слева направо.', 'chest'],
     [!game.keyFound, 'Что осталось внутри открытого сундука?', 'Забери ключ со дна сундука.', 'key'],
+    [game.latchStage<3,'Ключ у тебя, но дверь держат три засова.','Осмотри внутреннюю сторону крышки сундука. Нажми засовы в указанном там порядке.','latches'],
     [!game.won, 'У тебя есть ключ. Поверни комнату и найди дверь.', 'Выбери ключ в инвентаре и нажми на дверь.', 'door'],
   ];
 }
@@ -168,7 +198,7 @@ const rotatedSurfaces = {
   north:['north','desk','drawer','disk','lamp','porthole','chart'],
   south:['south','screen','case','caseLid','key'],
   west:['west','cabinet','cabinetBack','lens','bell','bellPlunger'],
-  east:['east','exitFrame','exit','shelf','radio','radioDial'],
+  east:['east','exitFrame','exit','shelf','radio','radioDial','relay'],
 };
 const lighting = {exposure:1.20, sky:0xd0ece7, ground:0x665043, sun:0xffdeb1, fill:0x8cc5d0};
 let cabinetNumbers = [];
@@ -235,7 +265,7 @@ function makeArt() {
   plaque('cabinet',[-2.473,1.505,-.46],.88,.18,Math.PI/2,cabinetClue.texture);
   const note = new THREE.Mesh(new THREE.PlaneGeometry(.276,.199),
     new THREE.MeshBasicMaterial({map:paperTexture('СИГНАЛ',[
-      'Линза собирает свет.','Диск задаёт рисунок.','Запасной предохранитель','закреплён на рации.',
+      'Линза собирает свет.','Диск задаёт рисунок.','Запасной предохранитель','закреплён на рации.','Питание — у двери.',
     ])}));
   note.rotation.set(-Math.PI/2,0,.15);
   note.position.set(1.06,.901,-1.61);
@@ -261,8 +291,8 @@ function makeArt() {
       const window = new THREE.Mesh(new THREE.CircleGeometry(.554,64), new THREE.MeshBasicMaterial({map:t}));
       window.position.set(-1.75,2.08,-2.439);
       groups.porthole.add(window);
-      outside = new THREE.Mesh(new THREE.PlaneGeometry(1.60,2.55),new THREE.MeshBasicMaterial({map:t}));
-      outside.position.set(3.303,1.33,-.72);
+      outside = new THREE.Mesh(new THREE.PlaneGeometry(8,5.4),new THREE.MeshBasicMaterial({map:t}));
+      outside.position.set(6.6,1.76,-.72);
       outside.rotation.y = -Math.PI/2;
       groups.east.add(outside);
       outside.visible = game.won;
@@ -305,6 +335,11 @@ let outsideLight;
 let moonRay;
 let radioIndicator;
 let bellPressedUntil = 0;
+let catPurrUntil = 0;
+let catBody;
+let catWasPurring = false;
+const relayLamps = [];
+const doorLatches = [];
 function updateRoom() {
   paintDigits();
   lampBulb.material.color.set(game.lampOff ? 0x887866 : 0xffe2a6);
@@ -313,10 +348,13 @@ function updateRoom() {
   if (beam) beam.visible = game.lit && wallVisible('south',angle);
   if (glow) glow.intensity = game.lit ? 1.7 : 0;
   if (outside) outside.visible = game.won;
+  relayLamps.forEach((lamp,index) => {
+    lamp.color.set((game.relayMask & 1<<index) ? 0x7ce4bc : 0x473e2b);
+  });
   spareFuse.visible = !game.fuseFound;
   fittedFuse.visible = game.fuseIn;
   powerIndicator.material.color.set(game.lit ? 0x7affca :
-    game.diskIn && game.lensIn && game.fuseIn && calibrated() ? 0xe6bc68 : 0x4f342b);
+    game.diskIn && game.lensIn && game.fuseIn && calibrated() && game.relayMask===allRelays ? 0xe6bc68 : 0x4f342b);
   settingArt.forEach(({ctx,w,h,texture},index) => {
     ctx.fillStyle = '#203435';
     ctx.fillRect(0,0,w,h);
@@ -332,6 +370,12 @@ function updateModels(ease) {
   const closed = game.curtainsClosed;
   const curtainWidth = closed ? .81 : .17;
   const pressed = performance.now()<bellPressedUntil;
+  const purr = performance.now()<catPurrUntil && !reducedMotion;
+  if (purr || catWasPurring) {
+    catBody.scale.y = purr ? 1+.045*Math.sin(performance.now()*.018) : 1;
+    needsShadow = true;
+  }
+  catWasPurring = purr;
   const moved = [
     approach(curtainLeft.scale,'x',curtainWidth,ease),
     approach(curtainRight.scale,'x',curtainWidth,ease),
@@ -345,6 +389,8 @@ function updateModels(ease) {
     approach(doorPivot.rotation,'y',game.won ? 1.48 : 0,ease),
     approach(lidPivot.rotation,'x',game.chest ? 1.12 : 0,ease),
     approach(cabinetPivot.rotation,'y',game.cabinet ? 1.23 : 0,ease),
+    ...doorLatches.map((latch,index) => approach(latch.position,'y',
+      latchOrder.indexOf(index)<game.latchStage ? 1.64 : 1.52,ease)),
   ].some(Boolean);
   const uncovered = 1 - THREE.MathUtils.smoothstep(curtainLeft.scale.x,.17,.81);
   const lightMoved = approach(outsideLight,'intensity',dark ? 3.65*uncovered : 0,ease);
@@ -443,6 +489,7 @@ function prepareModels() {
   makeArt();
   prepareCalibration();
   prepareWindow();
+  prepareStormDetails();
   applyDeckTexture();
   lampLight = new THREE.PointLight(0xffbe72,2.2,2.5,1.8);
   lampLight.position.set(.48,1.52,-1.98);
@@ -453,6 +500,98 @@ function prepareModels() {
   radioIndicator = new THREE.Mesh(new THREE.SphereGeometry(.021,10,8),new THREE.MeshBasicMaterial());
   radioIndicator.position.set(2.505,2.28,1.877);
   groups.radio.add(radioIndicator);
+}
+function prepareStormDetails() {
+  if (game.lit) game.relayMask = allRelays;
+  if (game.won) game.latchStage = 3;
+  const brass = roomMaterial(0xb08b52,.45,.43);
+  const enamel = roomMaterial(0x263e43,.22,.52);
+  const relay = roomGroup('relay');
+  relay.position.y = .30;
+  detailBox(relay,[.11,1.12,.88],enamel,[2.82,1.68,.69]);
+  detailBox(relay,[.04,1.02,.79],brass,[2.75,1.68,.69]);
+  detailBox(relay,[.035,.76,.73],enamel,[2.72,1.76,.69]);
+  const diagram = canvasTexture(384,124,(ctx,w,h) => {
+    ctx.fillStyle = '#d8bc84'; ctx.fillRect(0,0,w,h);
+    printLine(ctx,'ПАНЕЛЬ ПИТАНИЯ',w/2,25,34,'#304139');
+    printLine(ctx,'Зажги все лампы',w/2,65,28,'#304139');
+    printLine(ctx,'Соседи по кресту',w/2,104,27,'#304139');
+  });
+  plaque('relay',[2.687,1.24,.69],.75,.24,-Math.PI/2,diagram.texture);
+  for (let i=0;i<9;i++) {
+    const position = [2.695,1.99-Math.floor(i/3)*.233,.455+i%3*.235];
+    const rim = detailMesh(relay,new THREE.CylinderGeometry(.085,.085,.043,18),brass,position);
+    rim.rotation.z = Math.PI/2;
+    const material = new THREE.MeshBasicMaterial();
+    const light = detailMesh(relay,new THREE.CylinderGeometry(.054,.059,.019,18),material,
+      [2.668,position[1],position[2]]);
+    light.rotation.z = Math.PI/2;
+    relayLamps.push(material);
+  }
+  const scroll = new THREE.Mesh(new THREE.PlaneGeometry(.61,.33),new THREE.MeshBasicMaterial({
+    map:paperTexture('ЗАСОВЫ',['II   →   III   →   I']),
+  }));
+  scroll.position.set(-1.78,.698,2.03);
+  scroll.rotation.x = Math.PI/2;
+  groups.caseLid.add(scroll);
+  for (const [i,z] of [-1.09,-.72,-.35].entries()) {
+    detailBox(groups.exit,[.07,.27,.25],enamel,[2.813,1.60,z]);
+    doorLatches.push(detailBox(groups.exit,[.09,.075,.19],brass,[2.757,1.52,z]));
+    const art = canvasTexture(92,64,(ctx,w,h) => printLine(ctx,['I','II','III'][i],w/2,h/2,45,'#f8deb4'));
+    plaque('exit',[2.765,1.695,z],.18,.098,-Math.PI/2,art.texture);
+  }
+  const cat = roomGroup('cat');
+  cat.position.set(-1.61,.054,-.51);
+  wovenMat(cat,[0,.004,0],[1.22,.81],['#6d564f','#d3ac75']);
+  catBody = new THREE.Group();
+  cat.add(catBody);
+  const fur = roomMaterial(0xa87251);
+  const shade = roomMaterial(0x69402d);
+  const cream = roomMaterial(0xe4c3a0);
+  lowOval(catBody,[.06,.20,-.025],[.38,.21,.24],fur).rotation.y = .34;
+  lowOval(catBody,[-.27,.20,.10],[.215,.16,.17],fur);
+  lowOval(catBody,[-.32,.154,.218],[.124,.080,.072],cream);
+  lowOval(catBody,[-.22,.095,.25],[.111,.048,.088],cream);
+  lowOval(catBody,[.19,.084,.20],[.153,.070,.089],fur);
+  for (const [x,y,z] of [[-.027,.385,.06],[.090,.390,.015],[.204,.378,-.025]]) {
+    lowOval(catBody,[x,y,z],[.021,.021,.096],shade).rotation.y = .34;
+  }
+  for (const [x,tilt] of [[-.40,.28],[-.19,-.23]]) {
+    const ear = detailMesh(catBody,new THREE.ConeGeometry(.076,.175,3),shade,[x,.356,.075]);
+    ear.rotation.z = tilt;
+  }
+  const tailPath = new THREE.CatmullRomCurve3([
+    [.29,.153,-.18],[.43,.107,-.09],[.43,.089,.092],[.30,.077,.24],[.04,.071,.29],[-.12,.076,.26],
+  ].map(p => new THREE.Vector3(...p)));
+  detailMesh(catBody,new THREE.TubeGeometry(tailPath,20,.055,7,false),shade,[0,0,0]);
+  lowOval(catBody,[-.34,.181,.263],[.025,.016,.013],shade);
+  const print = canvasTexture(430,300,(ctx,w,h) => {
+    ctx.fillStyle='#ddc49b';ctx.fillRect(0,0,w,h);
+    ctx.fillStyle='#627f7c';ctx.fillRect(24,22,w-48,h-44);
+    ctx.fillStyle='#f9c886';ctx.beginPath();ctx.arc(w*.71,h*.32,34,0,2*Math.PI);ctx.fill();
+    ctx.fillStyle='#314e56';ctx.beginPath();ctx.moveTo(24,223);ctx.lineTo(133,140);
+    ctx.lineTo(205,190);ctx.lineTo(312,150);ctx.lineTo(w-24,207);ctx.lineTo(w-24,h-22);
+    ctx.lineTo(24,h-22);ctx.fill();
+    ctx.fillStyle='#ecd2ab';ctx.fillRect(132,105,19,53);ctx.fillRect(127,99,29,12);
+  });
+  detailBox(groups.north,[.73,.56,.05],brass,[-.55,1.76,-2.445]);
+  plaque('north',[-.55,1.76,-2.414],.65,.48,0,print.texture).userData.ignoreHit = true;
+  const cushion = roomMaterial(0x9e5e4d);
+  lowOval(groups.stool,[-1.98,.675,-1.63],[.292,.061,.292],cushion);
+  const piping = detailMesh(groups.stool,new THREE.TorusGeometry(.281,.011,7,30),
+    roomMaterial(0xe0b688),[-1.98,.666,-1.63]);
+  piping.rotation.x = Math.PI/2;
+  const ceramic = roomMaterial(0xaa7357,.06,.55);
+  const greens = [roomMaterial(0x567957),roomMaterial(0x3d725e),roomMaterial(0x7d9965)];
+  detailMesh(groups.north,new THREE.CylinderGeometry(.247,.185,.32,20),ceramic,[-.75,.22,-2.03]);
+  detailMesh(groups.north,new THREE.CylinderGeometry(.229,.229,.026,20),roomMaterial(0x4c3b2b),[-.75,.385,-2.03]);
+  for (let i=0;i<9;i++) {
+    const theta = i*2.39;
+    const height = .51+.032*i;
+    const leaf = lowOval(groups.north,[-.75+.18*Math.cos(theta),height,-2.03+.16*Math.sin(theta)],
+      [.050,.15,.082],greens[i%3]);
+    leaf.rotation.set(Math.sin(theta)*.95,0,-Math.cos(theta)*.94);
+  }
 }
 
 function prepareCalibration() {
@@ -522,10 +661,21 @@ function prepareControls() {
   },() => !game.drawer);
   box('disk','desk',[1.34,.915,-1.65],[.28,.070,.26],'Взять медный диск',() => take('disk'),
     () => game.drawer && !game.diskFound);
-  bindControl(groups.porthole,'porthole',() => game.curtainsClosed ? 'Раздвинуть шторки' : 'Задвинуть шторки',() => {
+  const switchCurtains = () => {
     game.curtainsClosed = !game.curtainsClosed;
     update();
-  });
+  };
+  for (const curtain of [curtainLeft,curtainRight]) bindControl(curtain,'porthole',
+    () => game.curtainsClosed ? 'Раздвинуть шторки' : 'Задвинуть шторки',switchCurtains);
+  box('porthole','porthole',[-1.75,2.08,-2.417],[.83,.83,.03],'Посмотреть в окно',openWindowView,
+    () => !game.curtainsClosed);
+  relayLamps.forEach((_,i) => box('relay','relay',[2.649,1.99-Math.floor(i/3)*.233,.455+i%3*.235],
+    [.05,.171,.171],() => t('Реле {0}',i+1),() => {
+      game.relayMask ^= relaySwitches[i];
+      game.relayTouched = true;
+      playEffect('switch');
+      update();
+    },() => game.relayMask!==allRelays));
 
   const tabs = [1,-1].map(delta => canvasTexture(120,74,(ctx,w,h) => {
     ctx.fillStyle = '#655237';
@@ -566,7 +716,7 @@ function prepareControls() {
       },() => !game.lit);
   });
   box('projector','projector',[1.301,1.19,.105],[.095,.148,.16],'Включить фонарь',() => {
-    if (!game.diskIn || !game.lensIn || !game.fuseIn || !calibrated()) {
+    if (!game.diskIn || !game.lensIn || !game.fuseIn || !calibrated() || game.relayMask!==allRelays) {
       playEffect('switch');
       return;
     }
@@ -583,7 +733,14 @@ function prepareControls() {
   });
   box('key','case',[-1.83,.80,2.06],[.39,.075,.22],'Взять ключ',() => take('key'),
     () => game.chest && !game.keyFound);
-  box('exit','exit',[2.704,1.20,-.23],[.16,.33,.31],'Применить ключ',() => useAt('key'),() => held('key'));
+  [-1.09,-.72,-.35].forEach((z,i) => box('exit','exit',[2.69,1.595,z],[.105,.28,.25],
+    () => t('Засов {0}',['I','II','III'][i]),() => {
+      game.latchStage = i===latchOrder[game.latchStage] ? game.latchStage+1 : Number(i===latchOrder[0]);
+      playEffect('switch');
+      update();
+    },() => game.chest && game.latchStage<3));
+  box('exit','exit',[2.704,1.20,-.23],[.16,.33,.31],'Применить ключ',() => useAt('key'),
+    () => held('key') && game.latchStage===3);
   bindControl(groups.exit,'exit','Посмотреть финал',showVictory,() => game.won);
   box('lamp','lamp',[.347,1.226,-2.20],[.18,.13,.175],
     () => game.lampOff ? 'Включить лампу' : 'Выключить лампу',() => {
@@ -597,11 +754,6 @@ function prepareControls() {
       game.radioOn = !game.radioOn;
       update();
     });
-  box('bellPlunger','bell',[-2.76,1.312,1.37],[.17,.085,.16],'Позвонить',() => {
-    bellPressedUntil = performance.now()+125;
-    playEffect('bell');
-    needsShadow = true;
-  });
 }
 
 const roomId = document.body.dataset.room;
@@ -639,7 +791,7 @@ function put(item) {
     Campaign.storeVisit(roomId,true);
     settleHintReward();
     playEffect('door');
-    setTimeout(showVictory,reducedMotion ? 0 : 700);
+    beginExitFlight(showVictory);
   }
 }
 function useAt(item) {
@@ -730,7 +882,7 @@ function inspect(id) {
   needsShadow = true;
   visitStarted = true;
   byId('close').hidden = false;
-  byId('orbitHelp').hidden = orbitLearned;
+  byId('orbitHelp').hidden = orbitLearned || !canRotateInspection(id);
   byId('left').disabled = byId('right').disabled = true;
   const name = id === 'held' ? inventory[selected][0] : stations[id][0];
   const clue = inspectionClues[id]?.();
@@ -739,6 +891,10 @@ function inspect(id) {
   byId('intro').hidden = true;
 }
 function closeInspect(restoreFocus = false) {
+  if (closeWindowView()) {
+    if (restoreFocus) byId('close').focus({preventScroll:true});
+    return;
+  }
   const previous = inspected;
   inspected = '';
   if (previous === 'held') inventoryDisplay.visible = false;
@@ -780,6 +936,8 @@ function showModal(title, description, buttons, photo = false) {
   else actions.querySelector('button')?.focus({preventScroll:true});
 }
 function reset() {
+  endExitFlight();
+  closeWindowView();
   if (modal.open) modal.close();
   game = newGame();
   selected = '';
@@ -870,6 +1028,152 @@ window.addEventListener('storage',event => {
 });
 
 
+const windowView = byId('windowView');
+const weatherCanvas = byId('windowWeather');
+const weatherContext = weatherCanvas.getContext('2d');
+const weatherDrops = Array.from({length:96}, () => [Math.random(),Math.random(),Math.random()]);
+const windowIsOpen = () => !windowView.hidden;
+const canRotateInspection = id => Boolean(id && !fixedInspections.includes(id) && !decorActions[id]);
+
+function openWindowView() {
+  windowView.dataset.weather = windowWeather;
+  windowView.hidden = false;
+  byId('orbitHelp').hidden = true;
+  byId('intro').hidden = true;
+  needsShadow = true;
+  paintWindowWeather(performance.now());
+}
+function closeWindowView() {
+  if (!windowIsOpen()) return false;
+  windowView.hidden = true;
+  needsShadow = true;
+  return true;
+}
+function paintWindowWeather(time) {
+  if (!windowIsOpen() || windowWeather === 'clear') return;
+  const w = stage.clientWidth;
+  const h = stage.clientHeight;
+  if (weatherCanvas.width !== w || weatherCanvas.height !== h) {
+    weatherCanvas.width = w;
+    weatherCanvas.height = h;
+  }
+  const elapsed = reducedMotion ? 0 : time*.001;
+  const rain = windowWeather === 'rain';
+  const ctx = weatherContext;
+  ctx.clearRect(0,0,w,h);
+  ctx.strokeStyle = '#d7e9f4';
+  ctx.fillStyle = '#faffff';
+  ctx.lineWidth = .85;
+  for (const [seedX,seedY,depth] of weatherDrops) {
+    const y = ((seedY+elapsed*(rain ? .64+depth*.68 : .07+depth*.10))%1)*h;
+    const wind = rain ? y*.20 : 19*Math.sin(seedY*18+elapsed*.8)+elapsed*(5+depth*8);
+    const x = ((seedX*w+wind)%w+w)%w;
+    ctx.beginPath();
+    if (rain) {
+      ctx.globalAlpha = .15+depth*.31;
+      ctx.moveTo(x,y);
+      ctx.lineTo(x+2+depth*4,y+11+depth*22);
+      ctx.stroke();
+    } else {
+      ctx.globalAlpha = .49+depth*.45;
+      ctx.arc(x,y,.75+depth*2.35,0,Math.PI*2);
+      ctx.fill();
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
+let exitFlight;
+const exitCamera = new THREE.PerspectiveCamera(51,1,.034,90);
+function beginExitFlight(done) {
+  if (reducedMotion) return done();
+  const [,y,z] = doorway;
+  const from = new THREE.Vector3(1.08,y,z);
+  exitFlight = {start:performance.now(),from,done,finished:false};
+  byId('game').classList.add('exit-flight');
+  positionKeyboardTargets();
+}
+function renderExitFlight(now) {
+  const shot = exitFlight;
+  if (shot.finished && !needsShadow) return;
+  const elapsed = Math.max(0,now-shot.start);
+  const progress = THREE.MathUtils.smoothstep(elapsed,190,1540);
+  const [x,y,z] = doorway;
+  exitCamera.position.copy(shot.from);
+  exitCamera.position.x = THREE.MathUtils.lerp(shot.from.x,x+1.12,progress);
+  exitCamera.position.y += .10*progress;
+  exitCamera.aspect = aspect;
+  exitCamera.lookAt(x+7,y+.36*progress,z);
+  exitCamera.updateProjectionMatrix();
+  if (exitCamera.position.x>x+.12) {
+    windowView.dataset.weather = windowWeather;
+    windowView.hidden = false;
+    windowView.style.opacity = THREE.MathUtils.smoothstep(exitCamera.position.x,x+.12,x+.85);
+  }
+  if (needsShadow) renderer.shadowMap.needsUpdate = true;
+  needsShadow = false;
+  renderer.render(scene,exitCamera);
+  if (!shot.finished && elapsed>=1670) {
+    shot.finished = true;
+    shot.done();
+  }
+}
+function endExitFlight() {
+  if (!exitFlight) return;
+  exitFlight = null;
+  closeWindowView();
+  windowView.style.removeProperty('opacity');
+  byId('game').classList.remove('exit-flight');
+  needsShadow = true;
+}
+modal.addEventListener('close',endExitFlight);
+
+function roomGroup(name) {
+  const group = new THREE.Group();
+  groups[name] = group;
+  room.add(group);
+  return group;
+}
+function roomMaterial(color,metalness=0,roughness=.76) {
+  return new THREE.MeshStandardMaterial({color,metalness,roughness});
+}
+function detailMesh(parent,shape,material,position) {
+  const mesh = new THREE.Mesh(shape,material);
+  mesh.position.set(...position);
+  mesh.castShadow = mesh.receiveShadow = true;
+  parent.add(mesh);
+  return mesh;
+}
+function detailBox(parent,size,material,position) {
+  return detailMesh(parent,new THREE.BoxGeometry(...size),material,position);
+}
+function lowOval(parent,position,size,material) {
+  const mesh = detailMesh(parent,new THREE.SphereGeometry(1,18,12),material,position);
+  mesh.scale.set(...size);
+  return mesh;
+}
+function wovenMat(parent,position,size,colors) {
+  const [x,y,z] = position;
+  const [w,d] = size;
+  const cloth = canvasTexture(384,192,(ctx,width,height) => {
+    ctx.fillStyle=colors[0]; ctx.fillRect(0,0,width,height);
+    for(let i=0;i<height;i+=3) {
+      ctx.fillStyle=i%2 ? '#f0d7b516' : '#151a261c';
+      ctx.fillRect(0,i,width,1);
+    }
+    ctx.strokeStyle=colors[1]; ctx.lineWidth=7; ctx.strokeRect(13,13,width-26,height-26);
+    ctx.lineWidth=2; ctx.strokeRect(24,22,width-48,height-44);
+    for(const a of [34,width-34]) for(const b of [30,height-30]){
+      ctx.beginPath(); ctx.moveTo(a-11,b); ctx.lineTo(a,b-8);
+      ctx.lineTo(a+11,b); ctx.lineTo(a,b+8); ctx.closePath(); ctx.fillStyle=colors[1]; ctx.fill();
+    }
+  }).texture;
+  const rug = detailMesh(parent,new THREE.PlaneGeometry(w,d),
+    new THREE.MeshStandardMaterial({map:cloth,roughness:1}),[x,y,z]);
+  rug.rotation.x = -Math.PI/2;
+  rug.castShadow = false;
+}
+
 const firstAngle = Math.PI/4;
 const quarterTurn = Math.PI/2;
 let angle = firstAngle - game.view * quarterTurn;
@@ -909,7 +1213,7 @@ function wallVisible(wall, viewAngle) {
   return Math.sin(viewAngle)*x + Math.cos(viewAngle)*z < .11;
 }
 function turn(step) {
-  if (inspected) return;
+  if (inspected || exitFlight) return;
   targetAngle -= step*quarterTurn;
   game.view = ((game.view+step)%4+4)%4;
   byId('angleLabel').textContent = t(views[game.view]);
@@ -919,7 +1223,7 @@ byId('angleLabel').textContent = t(views[game.view]);
 byId('left').onclick = () => turn(-1);
 byId('right').onclick = () => turn(1);
 document.addEventListener('keydown', event => {
-  if (modal.open) return;
+  if (modal.open || exitFlight) return;
   if (event.key === 'Escape' && inspected) closeInspect(true);
   if (inspected && ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)) {
     event.preventDefault();
@@ -937,6 +1241,7 @@ function resetInspectionOrbit() {
   orbitingObject = false;
 }
 function rotateInspection(yaw,pitch) {
+  if (!canRotateInspection(inspected) || windowIsOpen()) return;
   if (!orbitLearned) {
     orbitLearned = true;
     byId('orbitHelp').hidden = true;
@@ -950,7 +1255,7 @@ function fingerDistance() {
   return Math.hypot(a.x-b.x,a.y-b.y);
 }
 canvas.addEventListener('pointerdown', event => {
-  if (event.button !== 0 || !room) return;
+  if (event.button !== 0 || !room || exitFlight) return;
   canvas.setPointerCapture(event.pointerId);
   if (event.pointerType === 'touch') {
     fingers.set(event.pointerId,{x:event.clientX,y:event.clientY});
@@ -983,7 +1288,7 @@ canvas.addEventListener('pointermove', event => {
   const dx = event.clientX - drag.x;
   const dy = event.clientY - drag.y;
   if (Math.hypot(dx,dy) > 7) drag.moved = true;
-  if (!drag.moved || drag.station !== inspected) return;
+  if (!drag.moved || drag.station !== inspected || windowIsOpen() || (inspected && !canRotateInspection(inspected))) return;
   canvas.classList.add('dragging');
   if (inspected) rotateInspection(drag.yaw+dx*.012,drag.pitch+dy*.010);
   else targetAngle = drag.angle+dx*.010;
@@ -1001,7 +1306,7 @@ function stopDrag(event, canceled) {
     if (!canceled && !step && Math.abs(dx) > 32) step = -Math.sign(dx);
     targetAngle = drag.angle;
     turn(canceled ? 0 : step);
-  } else if (!drag.moved && !canceled && drag.station === inspected) {
+  } else if (!drag.moved && !canceled && drag.station === inspected && !windowIsOpen()) {
     hitTest(event);
   }
   drag = null;
@@ -1059,13 +1364,18 @@ function pickFrom(x,y) {
 function hitTest(event) {
   const hit = pickFrom(event.clientX,event.clientY);
   if (!hit) return;
+  if (typeof hit === 'string' && decorActions[hit]) {
+    decorActions[hit]();
+    return;
+  }
   if (event.isTrusted) playEffect('tap');
   if (typeof hit === 'string') inspect(hit);
   else hit.run();
 }
 function makeKeyboardTargets() {
   for (const [id, info] of Object.entries(stations)) {
-    keyboardTargets[id] = controlButton(t('Осмотреть · {0}',t(info[0])),() => {
+    keyboardTargets[id] = controlButton(decorActions[id] ? info[0] : t('Осмотреть · {0}',t(info[0])),() => {
+      if (decorActions[id]) return decorActions[id]();
       inspect(id);
       byId('close').focus({preventScroll:true});
     });
@@ -1080,7 +1390,7 @@ const controlBounds = new THREE.Box3();
 function positionKeyboardTargets() {
   for (const [id, info] of Object.entries(stations)) {
     const button = keyboardTargets[id];
-    button.hidden = Boolean(inspected || (info[2] && !wallVisible(info[2], angle)));
+    button.hidden = Boolean(inspected || exitFlight || (info[2] && !wallVisible(info[2], angle)));
     if (!button.hidden) {
       point.copy(focusPositions[id]);
       positionButton(button);
@@ -1088,7 +1398,7 @@ function positionKeyboardTargets() {
   }
   for (const control of objectControls) {
     const {button,node,label} = control;
-    button.hidden = control.station !== inspected || !control.enabled();
+    button.hidden = windowIsOpen() || Boolean(exitFlight) || control.station !== inspected || !control.enabled();
     if (button.hidden) continue;
     if (typeof label === 'function') button.textContent = t(label());
     controlBounds.setFromObject(node).getCenter(point);
@@ -1268,6 +1578,7 @@ function animate(time = performance.now()) {
   const ease = firstFrame || reducedMotion ? 1 : 1 - Math.exp(-dt / 105);
   const wall = stations[inspected]?.[2];
   restoreInspectionScene();
+  paintWindowWeather(time);
   const inspectingHeld = inspected === 'held';
   const isolated = orbitingObject || inspectingHeld ? inspected : '';
   if (isolatedRoot !== isolated) {
@@ -1292,6 +1603,10 @@ function animate(time = performance.now()) {
     }
   }
   updateModels(ease);
+  if (exitFlight) {
+    renderExitFlight(time);
+    return;
+  }
   if (isolated) isolateInspectionScene();
   const mobile = stage.clientWidth <= 760;
   focusTarget.set(0,mobile ? 1.12 : 1.32,0);

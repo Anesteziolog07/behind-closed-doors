@@ -13,3 +13,8 @@ tap-a.wav, tap-b.wav, bell.wav — Kenney, Impact Sounds (impactWood_light_000, 
 https://kenney.nl/assets/impact-sounds
 
 Adapted for this game by trimming, fading, balancing and converting to mono.
+
+purr.wav — Pangea1962, Jupey purring (trimmed to three seconds, level adjusted and faded)
+https://commons.wikimedia.org/wiki/File:Jupey_purring.wav
+Creative Commons Attribution-ShareAlike 4.0 International
+https://creativecommons.org/licenses/by-sa/4.0/

@@ -1,4 +1,4 @@
-const CAMPAIGN_ROOMS = [{"id": "lighthouse", "title": "Последний сигнал", "caption": "Мастерская смотрителя после шторма.", "href": "lighthouse.html", "cover": "assets/cover-lighthouse.jpg", "saveKey": "lighthouse-last-signal-v1", "progressFlags": ["drawer", "diskFound", "cabinet", "lensFound", "lit", "chest", "keyFound"]}, {"id": "greenhouse", "title": "Зимняя оранжерея", "caption": "Саженцы для побережья ждут полива.", "href": "greenhouse.html", "cover": "assets/cover-greenhouse.jpg", "saveKey": "winter-greenhouse-v1", "progressFlags": ["drawer", "trayMoved", "elbowFound", "elbowIn", "waterOn", "keyFound"]}];
+const CAMPAIGN_ROOMS = [{"id": "lighthouse", "title": "Последний сигнал", "caption": "Мастерская смотрителя после шторма.", "href": "lighthouse.html", "cover": "assets/cover-lighthouse.jpg", "saveKey": "lighthouse-last-signal-v1", "progressFlags": ["drawer", "diskFound", "cabinet", "lensFound", "relayTouched", "lit", "chest", "keyFound"]}, {"id": "greenhouse", "title": "Зимняя оранжерея", "caption": "Саженцы для побережья ждут полива.", "href": "greenhouse.html", "cover": "assets/cover-greenhouse.jpg", "saveKey": "winter-greenhouse-v1", "progressFlags": ["drawer", "trayMoved", "elbowFound", "elbowIn", "waterOn", "keyFound"]}];
 const Locale = (() => {
   const languages = [['ru','Русский','🇷🇺'],['en','English','🇬🇧'],['es','Español','🇪🇸'],
     ['fr','Français','🇫🇷'],['de','Deutsch','🇩🇪']];
@@ -219,6 +219,35 @@ const Locale = (() => {
 Забери ключ с поплавка в баке.|Take the key from the float in the tank.|Coge la llave del flotador del depósito.|Prends la clé sur le flotteur du réservoir.|Nimm den Schlüssel vom Schwimmer im Tank.
 Осталось найти дверь.|All that’s left is to find the door.|Solo queda encontrar la puerta.|Il reste à trouver la porte.|Jetzt musst du nur noch die Tür finden.
 Поверни комнату к восточной стене и открой дверь запасным ключом.|Rotate the room towards the east wall and unlock the door with the spare key.|Gira la sala hacia la pared este y abre la puerta con la llave de repuesto.|Tourne la salle vers le mur est et ouvre la porte avec la clé de rechange.|Drehe den Raum zur Ostwand und öffne die Tür mit dem Ersatzschlüssel.
+Панель питания|Power panel|Panel de alimentación|Panneau électrique|Stromtafel
+ПАНЕЛЬ ПИТАНИЯ|POWER PANEL|PANEL ELÉCTRICO|PANNEAU ÉLECTRIQUE|STROMTAFEL
+Питание — у двери.|Power is by the door.|La alimentación está junto a la puerta.|L’alimentation est près de la porte.|Die Stromtafel ist an der Tür.
+Нормы полива — на бирках.|Water amounts are on the labels.|Las cantidades de agua están en las etiquetas.|Les quantités d’eau sont sur les étiquettes.|Die Wassermengen stehen auf den Schildern.
+Зажги все лампы|Light every lamp|Enciende todas las luces|Allume toutes les lampes|Schalte alle Lampen ein
+Соседи по кресту|Cross-shaped neighbours|Vecinos en cruz|Voisines en croix|Nachbarn im Kreuz
+Реле {0}|Relay {0}|Relé {0}|Relais {0}|Relais {0}
+ЗАСОВЫ|DOOR BOLTS|PESTILLOS|VERROUS|RIEGEL
+Засов {0}|Bolt {0}|Pestillo {0}|Verrou {0}|Riegel {0}
+Погладить кошку|Pet the cat|Acariciar al gato|Caresser le chat|Katze streicheln
+Посмотреть в окно|Look through the window|Mirar por la ventana|Regarder par la fenêtre|Aus dem Fenster schauen
+Проверь питание у двери. Одна кнопка меняет несколько ламп.|Check the power panel by the door. A button affects several lamps.|Revisa el panel junto a la puerta. Un botón cambia varias luces.|Vérifie le panneau près de la porte. Un bouton agit sur plusieurs lampes.|Prüfe die Stromtafel an der Tür. Eine Taste schaltet mehrere Lampen.
+Зажги все девять ламп. Нажатие переключает выбранную лампу и соседние по вертикали и горизонтали.|Light all nine lamps. Pressing one switches it and its vertical and horizontal neighbours.|Enciende las nueve luces. Cada pulsación cambia la luz elegida y las vecinas en vertical y horizontal.|Allume les neuf lampes. Une pression bascule la lampe choisie et ses voisines verticales et horizontales.|Schalte alle neun Lampen ein. Eine Taste schaltet die gewählte Lampe und ihre senkrechten und waagerechten Nachbarn.
+Ключ у тебя, но дверь держат три засова.|You have the key, but three bolts still hold the door.|Tienes la llave, pero tres pestillos sujetan la puerta.|Tu as la clé, mais trois verrous retiennent la porte.|Du hast den Schlüssel, aber drei Riegel halten die Tür zu.
+Осмотри внутреннюю сторону крышки сундука. Нажми засовы в указанном там порядке.|Inspect the inside of the chest lid. Press the door bolts in the order shown there.|Examina la cara interior de la tapa del cofre. Pulsa los pestillos en el orden indicado.|Examine l’intérieur du couvercle du coffre. Appuie sur les verrous dans l’ordre indiqué.|Sieh dir die Innenseite des Truhendeckels an. Drücke die Riegel in der angegebenen Reihenfolge.
+Фильтр|Filter|Filtro|Filtre|Filter
+Таблички саженцев|Seedling labels|Etiquetas de las plantas|Étiquettes des plants|Schilder der Setzlinge
+Распределитель воды|Water distributor|Distribuidor de agua|Répartiteur d’eau|Wasserverteiler
+РАСПРЕДЕЛИТЕЛЬ|WATER DISTRIBUTOR|DISTRIBUIDOR|RÉPARTITEUR|WASSERVERTEILER
+Окно оранжереи|Greenhouse window|Ventana del invernadero|Fenêtre de la serre|Gewächshausfenster
+Передать порцию {0} → {1}|Transfer one unit {0} → {1}|Transferir una unidad {0} → {1}|Transférer une dose {0} → {1}|Eine Einheit übertragen {0} → {1}
+Взять фильтр|Take the filter|Coger el filtro|Prendre le filtre|Filter nehmen
+Установить фильтр|Fit the filter|Colocar el filtro|Installer le filtre|Filter einsetzen
+Вода дошла до распределителя. Посмотри, сколько нужно каждому виду растений.|Water has reached the distributor. Check how much each plant needs.|El agua ha llegado al distribuidor. Comprueba cuánto necesita cada planta.|L’eau a atteint le répartiteur. Vérifie la quantité nécessaire à chaque plante.|Das Wasser hat den Verteiler erreicht. Prüfe, wie viel jede Pflanze braucht.
+Таблички под цветами показывают нужный объём. Клапан передаёт одну порцию в следующий отсек по кругу. Максимум в отсеке — четыре.|The labels beneath the flowers show the amounts. Each valve sends one unit to the next chamber in the loop. Each chamber holds up to four.|Las etiquetas bajo las flores indican las cantidades. Cada válvula envía una unidad al siguiente compartimento del circuito. En cada uno caben cuatro.|Les étiquettes sous les fleurs indiquent les quantités. Chaque vanne envoie une dose au compartiment suivant. Chacun en contient quatre au maximum.|Die Schilder unter den Blumen geben die Mengen an. Jedes Ventil leitet eine Einheit zur nächsten Kammer im Kreis. Jede Kammer fasst höchstens vier.
+В распределителе открылся отсек.|A compartment in the distributor opened.|Se ha abierto un compartimento del distribuidor.|Un compartiment du répartiteur s’est ouvert.|Im Verteiler hat sich ein Fach geöffnet.
+Забери фильтр из отсека распределителя.|Take the filter from the distributor compartment.|Coge el filtro del compartimento del distribuidor.|Prends le filtre dans le compartiment du répartiteur.|Nimm den Filter aus dem Fach des Verteilers.
+Бак останется пустым, пока в подаче нет фильтра.|The tank will stay empty until the feed has a filter.|El depósito seguirá vacío hasta que se instale un filtro en la entrada.|Le réservoir reste vide tant que l’arrivée n’a pas de filtre.|Der Tank bleibt leer, bis ein Filter am Zulauf sitzt.
+Установи фильтр в медное гнездо справа от бака.|Fit the filter into the copper socket to the right of the tank.|Coloca el filtro en el hueco de cobre a la derecha del depósito.|Installe le filtre dans le logement en cuivre à droite du réservoir.|Setze den Filter in die Kupferfassung rechts neben dem Tank ein.
 `.trim().split('\n').map(line => {
     const [original,...translations] = line.split('|');
     return [original,translations];
