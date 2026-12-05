@@ -116,3 +116,10 @@ button:disabled,.menu-button.primary:disabled{background:#20343b;color:#a6b0ac;b
 #caseQuestions select{display:block;width:100%;margin-top:3px;min-height:44px;padding:6px 8px;border:1px solid #829b94;border-radius:5px;background:#172b32;color:var(--ink);font:1rem var(--body)}
 #caseFeedback:not(:empty){margin-top:10px;color:#ffdaa6}
 .case-print{display:block;width:min(100%,480px);height:auto;margin:10px auto 13px;border-radius:3px}
+
+.case-release{color:var(--muted);font-size:.87rem}
+.case-chapter{min-width:0;border:1px solid var(--line);border-radius:8px;background:#172d32}
+.case-chapter>.case-evidence-entry{margin:0 6px 6px}
+.case-chapter>summary{color:#ebc995}
+#caseMissingRooms{display:grid;gap:4px;padding:0 14px;list-style:none;margin:0 0 8px}
+#caseMissingRooms a{display:flex;align-items:center;min-height:44px;color:#eddfc3}

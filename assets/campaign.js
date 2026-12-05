@@ -1,4 +1,5 @@
 const CAMPAIGN_ROOMS = [{"id": "lighthouse", "title": "Последний сигнал", "caption": "Мастерская смотрителя после шторма.", "href": "lighthouse.html", "cover": "assets/cover-lighthouse.jpg", "saveKey": "lighthouse-last-signal-v1", "progressFlags": ["drawer", "diskFound", "cabinet", "lensFound", "relayTouched", "lit", "chest", "keyFound"], "bonus": false}, {"id": "greenhouse", "title": "Зимняя оранжерея", "caption": "Саженцы для побережья ждут полива.", "href": "greenhouse.html", "cover": "assets/cover-greenhouse.jpg", "saveKey": "winter-greenhouse-v1", "progressFlags": ["drawer", "trayMoved", "elbowFound", "elbowIn", "waterOn", "keyFound"], "bonus": false}, {"id": "kitchen", "title": "Кухня садовника", "caption": "Тёплая кухня над летним садом.", "href": "kitchen.html", "cover": "assets/cover-kitchen.jpg", "saveKey": "north-bay-kitchen-v1", "progressFlags": ["started", "partFound", "engineRun", "keyFound"], "bonus": false}, {"id": "rail", "title": "Станция на перевале", "caption": "Дежурная комната у горной железной дороги.", "href": "rail.html", "cover": "assets/cover-rail.jpg", "saveKey": "north-bay-rail-v1", "progressFlags": ["started", "partFound", "engineRun", "keyFound"], "bonus": false}, {"id": "studio", "title": "Монтажная", "caption": "Старая киноплёнка и город под дождём.", "href": "studio.html", "cover": "assets/cover-studio.jpg", "saveKey": "north-bay-studio-v1", "progressFlags": ["started", "partFound", "engineRun", "keyFound"], "bonus": false}, {"id": "observatory", "title": "Ночная обсерватория", "caption": "Звёздная карта над облаками.", "href": "observatory.html", "cover": "assets/cover-observatory.jpg", "saveKey": "north-bay-observatory-v1", "progressFlags": ["started", "partFound", "engineRun", "keyFound"], "bonus": false}, {"id": "printshop", "title": "Типография у канала", "caption": "Ручной пресс в доме на берегу канала.", "href": "printshop.html", "cover": "assets/cover-printshop.jpg", "saveKey": "north-bay-printshop-v1", "progressFlags": ["started", "partFound", "engineRun", "keyFound"], "bonus": false}, {"id": "archive", "title": "Тайный архив", "caption": "Комната за собранным панно.", "href": "archive.html", "cover": "assets/view-archive.jpg", "saveKey": "north-bay-archive-v1", "progressFlags": ["started", "partFound", "engineRun", "keyFound"], "bonus": true}];
+const INVESTIGATION_ROOM_COUNT = 50;
 const Locale = (() => {
   const languages = [['ru','Русский','🇷🇺'],['en','English','🇬🇧'],['es','Español','🇪🇸'],
     ['fr','Français','🇫🇷'],['de','Deutsch','🇩🇪']];
@@ -14,7 +15,7 @@ const Locale = (() => {
 За закрытой дверью — 3D-квест о Северной бухте.|Behind Closed Doors — a 3D escape game set in North Bay.|Tras puertas cerradas: un juego de escape en 3D en la Bahía del Norte.|Derrière les portes closes, un jeu d’évasion 3D dans la Baie du Nord.|Hinter verschlossenen Türen – ein 3D-Escape-Spiel in der Nordbucht.
 Загрузка игры|Loading the game|Cargando el juego|Chargement du jeu|Spiel wird geladen
 Материалы дела|Case file|Expediente|Dossier|Fallakte
-Четвёртый удар|The Fourth Knock|El cuarto golpe|Le quatrième coup|Der vierte Schlag
+Пустой гроб|The Empty Coffin|El ataúd vacío|Le cercueil vide|Der leere Sarg
 Улики {0} / {1}|Evidence {0} / {1}|Pruebas {0} / {1}|Indices {0} / {1}|Belege {0} / {1}
 Найденные в комнатах документы будут появляться здесь.|Documents you find in the rooms will appear here.|Aquí aparecerán los documentos que encuentres en las salas.|Les documents trouvés dans les pièces apparaîtront ici.|Hier erscheinen die in den Räumen gefundenen Dokumente.
 Осмотреть документ|Examine document|Examinar documento|Examiner le document|Dokument ansehen
@@ -22,21 +23,13 @@ const Locale = (() => {
 Продолжить осмотр|Keep looking|Seguir explorando|Poursuivre la visite|Weiter umsehen
 Открыть папку дела|Open case file|Abrir expediente|Ouvrir le dossier|Fallakte öffnen
 Составить заключение|Draw a conclusion|Formular una conclusión|Établir une conclusion|Schlussfolgerung ziehen
-Для заключения нужны все семь улик.|Collect all seven pieces of evidence to draw a conclusion.|Reúne las siete pruebas para formular una conclusión.|Réunis les sept pièces pour établir une conclusion.|Sammle für dein Fazit alle sieben Belege.
-Передать выводы спасателям|Send findings to the rescue crew|Enviar las conclusiones al equipo de rescate|Transmettre les conclusions aux secours|Ergebnisse an die Rettungskräfte funken
-Ответ спасателей|Reply from the rescue crew|Respuesta del equipo de rescate|Réponse des secours|Antwort der Rettungskräfte
-Кто приказал свернуть поиски?|Who called off the search?|¿Quién ordenó suspender la búsqueda?|Qui a fait cesser les recherches ?|Wer brach die Suche ab?
-Куда отправить спасателей?|Where should the rescue crew go?|¿Adónde deben ir los rescatistas?|Où envoyer les secours ?|Wohin sollen die Rettungskräfte?
-Зачем удерживали пассажиров?|Why were the passengers held?|¿Para qué retuvieron a los pasajeros?|Pourquoi les passagers étaient-ils retenus ?|Warum wurden die Passagiere festgehalten?
-Смотритель маяка|The lighthouse keeper|El farero|Le gardien du phare|Der Leuchtturmwärter
-Диспетчер Виктор Седов|Dispatcher Viktor Sedov|El controlador Viktor Sedov|Le chef de quart Viktor Sedov|Hafendisponent Viktor Sedow
-Капитан Надежда Рудина|Captain Nadezhda Rudina|La capitana Nadezhda Rudina|La capitaine Nadejda Roudina|Kapitänin Nadeschda Rudina
-К главному причалу|To the main dock|Al muelle principal|Au quai principal|Zum Hauptanleger
-В тоннель под станцией|To the tunnel beneath the station|Al túnel bajo la estación|Dans le tunnel sous la gare|In den Tunnel unter dem Bahnhof
-К западному выходу сухой галереи|To the Dry Gallery’s west exit|A la salida oeste de la Galería Seca|À la sortie ouest de la galerie sèche|Zum Westausgang der Trockengalerie
-Они видели Егора Белова живым|They saw Egor Belov alive|Vieron a Egor Belov vivo|Ils ont vu Egor Belov vivant|Sie sahen Jegor Below lebend
-Они нашли тайник с деньгами|They found a stash of money|Encontraron dinero escondido|Ils ont trouvé de l’argent caché|Sie fanden verstecktes Geld
-Они скрыли аварию парома|They covered up a ferry accident|Ocultaron un accidente del ferri|Ils ont caché un accident du ferry|Sie vertuschten ein Fährunglück
+Пройди комнату {0} и собери все материалы дела.|Complete room {0} and collect every piece of evidence.|Completa la sala {0} y reúne todas las pruebas.|Termine la pièce {0} et réunis toutes les pièces du dossier.|Schließe Raum {0} ab und sammle alle Belege.
+В этой версии доступны материалы из {0} комнат.|This version has evidence in {0} rooms.|Esta versión tiene pruebas en {0} salas.|Cette version contient des indices dans {0} pièces.|Diese Version enthält Belege in {0} Räumen.
+Глава {0} · Комнаты {1}–{2}|Chapter {0} · Rooms {1}–{2}|Capítulo {0} · Salas {1}–{2}|Chapitre {0} · Pièces {1}–{2}|Kapitel {0} · Räume {1}–{2}
+Комната {0} · {1}|Room {0} · {1}|Sala {0} · {1}|Pièce {0} · {1}|Raum {0} · {1}
+Пропущенные материалы|Missed evidence|Pruebas que faltan|Pièces manquantes|Übersehene Belege
+Предъявить обвинение|Make the accusation|Presentar la acusación|Présenter l’accusation|Anklage erheben
+Развязка|Resolution|Desenlace|Dénouement|Auflösung
 Версия|Theory|Hipótesis|Hypothèse|Vermutung
 Выбери ответ|Choose an answer|Elige una respuesta|Choisis une réponse|Antwort wählen
 Подтверждение|Supporting evidence|Prueba de apoyo|Pièce à l’appui|Beleg zur Vermutung
@@ -434,6 +427,8 @@ const Campaign = (() => {
   const key = 'behind-closed-doors-campaign-v1';
   const soundKey = 'behind-closed-doors-sound';
   const rooms = CAMPAIGN_ROOMS;
+  const mainRooms = rooms.filter(room => !room.bonus);
+  const mosaicRooms = ['lighthouse','greenhouse','kitchen','rail','studio','observatory','printshop'];
   const mosaicKey = 'behind-closed-doors-mosaic-v1';
   const mosaicDraftKey = 'behind-closed-doors-mosaic-order-v1';
   const fragmentKey = id => 'behind-closed-doors-fragment-'+id;
@@ -441,7 +436,7 @@ const Campaign = (() => {
   const collectFragment = id => write(fragmentKey(id),true);
   const mosaicReady = () => {
     const progress = snapshot();
-    return rooms.filter(room => !room.bonus).every(room => hasFragment(room.id) && progress.completed.has(room.id));
+    return mosaicRooms.every(id => hasFragment(id) && progress.completed.has(id));
   };
   const mosaicComplete = () => read(mosaicKey) === true;
   const correctTiles = order => Array.isArray(order) && order.length===9 && order[0]===0 && order[8]===8 &&
@@ -479,8 +474,8 @@ const Campaign = (() => {
   function unlocked(room,progress) {
     if (!room) return false;
     if (room.bonus) return mosaicComplete();
-    const index = rooms.indexOf(room);
-    return index === 0 || progress.completed.has(room.id) || progress.completed.has(rooms[index-1]?.id);
+    const index = mainRooms.indexOf(room);
+    return index === 0 || progress.completed.has(room.id) || progress.completed.has(mainRooms[index-1]?.id);
   }
   function freshProgress(room,progress) {
     const current = progress.levels[room.id];
@@ -508,7 +503,7 @@ const Campaign = (() => {
   function setSound(enabled) {
     try { localStorage.setItem(soundKey,enabled ? 'on' : 'off'); } catch {}
   }
-  return {rooms,snapshot,unlocked,freshProgress,continueRoom,storeVisit,soundEnabled,setSound,
+  return {rooms,mainRooms,snapshot,unlocked,freshProgress,continueRoom,storeVisit,soundEnabled,setSound,
     hasFragment,collectFragment,mosaicReady,mosaicComplete,mosaicDraft,completeMosaic};
 })();
 
@@ -566,327 +561,277 @@ const HintKeys = (() => {
   return {key,packs,snapshot,reveal,reward,claimTestPack};
 })();
 
+const INVESTIGATION_FINALE = null;
 const Investigation = (() => {
   const languageIndex = {ru:0,en:1,es:2,fr:3,de:4};
   const localized = row => row.split('|')[languageIndex[Locale.current()]];
   const evidence = {
     lighthouse:{
       art:'letter',
-      title:'Лист ночной вахты|Night watch sheet|Hoja de guardia nocturna|Feuille de quart|Blatt der Nachtwache',
-      date:'18 ноября · 02:17–02:24|18 November · 02:17–02:24|18 de noviembre · 02:17–02:24|18 novembre · 2 h 17–2 h 24|18. November · 02:17–02:24',
-      body:`02:17. Паром «Ольха» ткнулся носом в причал. Из салона падал свет. На столе лежала недоеденная груша, на спинке стула сохла детская варежка. На мостике звонил телефон. Я полез наверх и взял трубку.
+      title:'Письмо из зала прощания|Letter from the viewing room|Carta de la sala de despedida|Lettre de la salle d’adieu|Brief aus dem Abschiedsraum',
+      date:'18 ноября · утром|18 November · morning|18 de noviembre · mañana|18 novembre · le matin|18. November · morgens',
+      body:`Я принесла папе свитер. Он говорил, в нём ветер не так свистит, когда идёшь вдоль воды.
 
-— Скажи маме, что я на берегу, — прошептала девочка.
-Я спросил, на каком. В трубке трижды ударило железо. После паузы — ещё раз. Связь оборвалась.
+В зале нас ждали смотрительница и человек из порта. Он велел ей оставить крышку закрытой. Мама спросила, с каких пор он решает, когда ей прощаться с мужем. Крышку всё-таки подняли.
 
-02:24. Диспетчер Седов передал по рации голос капитана Рудиной: «Все на берегу. Все в безопасности». Затем отозвал поисковые катера.
+Гроб оказался пуст. На ткани осталась вмятина в том месте, где прежде лежала голова. Мама положила туда свитер, разгладила рукава и вышла. Я осталась с человеком из порта. Он протянул мне акт с печатью «Место 17» и попросил расписаться, что мы забрали папу.
 
-Я положил варежку на батарею. Вторую девочка, наверное, ещё держит в руке.|
-02:17. The Alder nosed into the dock. The cabin lights were on. A half-eaten pear lay on the table, a child's mitten on a chair. A phone was ringing on the bridge. I climbed up and answered.
+Я взяла акт. Расписываться он будет сам.
 
-“Tell Mum I'm ashore,” a girl whispered. I asked where. Three blows rang out against metal. After a pause, a fourth. The line went dead.
+Вера Руднева.|
+I brought Dad his jumper. He said the wind didn't whistle quite as loudly in it when he walked by the water.
 
-02:24. Harbour dispatcher Sedov played Captain Rudina's voice over the radio. “Everyone's ashore. Everyone's safe.” Then he called back the search boats.
+The caretaker and a man from the harbour were waiting. He told her to keep the lid shut. Mum asked since when he decided when she could say goodbye to her husband. They lifted it.
 
-I set the mitten on the radiator. The girl is probably still holding the other one.|
-02:17. El Aliso tocó el muelle de proa. El salón seguía iluminado. En la mesa había media pera y en una silla, una manopla infantil. Sonaba un teléfono en el puente. Subí a contestar.
+The coffin was empty. There was still a hollow in the lining where his head had been. Mum laid the jumper in it, smoothed the sleeves and left. The man gave me a receipt stamped “Item 17” and asked me to sign that we'd taken Dad.
 
-«Dile a mamá que estoy en tierra», susurró una niña. Le pregunté dónde. Tres golpes metálicos. Una pausa. Un cuarto. Se cortó la llamada.
+I took the receipt. He can sign it himself.
 
-02:24. El controlador Sedov emitió por radio la voz de la capitana Rudina. «Todos en tierra. Todos a salvo». Retiró las lanchas de búsqueda.
+Vera Rudneva.|
+Le llevé a papá su jersey. Decía que con él el viento silbaba menos junto al agua.
 
-Dejé la manopla sobre el radiador. La niña quizá aún tiene la otra en la mano.|
-2 h 17. L’Aulne a touché le quai. Le salon était éclairé. Une poire entamée traînait sur une table et une moufle d’enfant séchait sur une chaise. Un téléphone sonnait sur la passerelle. Je suis monté décrocher.
+Nos esperaban la encargada y un hombre del puerto. Él pidió que dejaran la tapa cerrada. Mamá preguntó desde cuándo decidía él cuándo podía despedirse de su marido. Alzaron la tapa.
 
-« Dis à maman que je suis à terre », a chuchoté une fillette. J’ai demandé où. Trois coups sur du métal. Une pause. Un quatrième. La ligne a coupé.
+El ataúd estaba vacío. En la tela quedaba el hueco que había dejado la cabeza. Mamá puso allí el jersey, alisó las mangas y salió. El hombre me dio un recibo marcado «Bulto 17» para que firmara que nos habíamos llevado a papá.
 
-2 h 24. Le chef de quart Sedov a diffusé par radio la voix de la capitaine Roudina. « Tous à terre. Tous en sécurité. » Puis il a rappelé les vedettes de recherche.
+Me quedé con el recibo. Que firme él.
 
-J’ai posé la moufle sur le radiateur. La fillette tient sans doute encore l’autre.|
-02:17. Die Erle stieß mit dem Bug an den Kai. Im Salon brannte Licht. Auf dem Tisch lag eine angebissene Birne, auf einem Stuhl ein Kinderfäustling. Auf der Brücke klingelte ein Telefon. Ich stieg hinauf und hob ab.
+Vera Rudneva.|
+J’ai apporté le pull de papa. Il disait qu’avec lui, le vent sifflait moins quand il longeait l’eau.
 
-„Sag Mama, dass ich an Land bin“, flüsterte ein Mädchen. Ich fragte, wo. Dreimal schlug etwas gegen Metall. Nach einer Pause ein vierter Schlag. Dann war die Leitung tot.
+La gardienne et un homme du port nous attendaient. Il a voulu garder le couvercle fermé. Maman lui a demandé depuis quand il décidait quand elle pouvait dire adieu à son mari. On a soulevé le couvercle.
 
-02:24. Hafendisponent Sedow spielte die Stimme von Kapitänin Rudina über Funk ab. „Alle an Land. Alle in Sicherheit.“ Dann beorderte er die Suchboote zurück.
+Le cercueil était vide. Le tissu gardait le creux de sa tête. Maman y a posé le pull, lissé les manches, puis elle est partie. L’homme m’a tendu un reçu marqué « Colis 17 ». Il fallait signer que nous avions emmené papa.
 
-Ich legte den Fäustling auf die Heizung. Den anderen hält das Mädchen vermutlich noch in der Hand.`,
+J’ai pris le reçu. Qu’il signe lui-même.
+
+Vera Roudneva.|
+Ich brachte Papa seinen Pullover. Darin, sagte er, pfiff der Wind am Wasser ein bisschen leiser.
+
+Die Hausmeisterin und ein Mann vom Hafen warteten. Er wollte den Deckel geschlossen halten. Mama fragte, seit wann er entscheide, wann sie sich von ihrem Mann verabschieden dürfe. Der Deckel hob sich.
+
+Der Sarg war leer. Im Stoff blieb die Mulde, in der sein Kopf gelegen hatte. Mama legte den Pullover hinein, strich die Ärmel glatt und ging. Der Mann gab mir einen Beleg „Frachtstück 17“. Ich sollte unterschreiben, dass wir Papa abgeholt hätten.
+
+Ich nahm den Beleg. Unterschreiben kann er selbst.
+
+Wera Rudnewa.`,
     },
     greenhouse:{
       art:'news',
-      title:'Вырезка «Спасены все одиннадцать»|Clipping: “All eleven rescued”|Recorte «Rescatados los once»|Coupure «Les onze sont sauvés»|Ausschnitt „Alle elf gerettet“',
-      date:'18 ноября · экстренный выпуск|18 November · special edition|18 de noviembre · edición especial|18 novembre · édition spéciale|18. November · Sonderausgabe',
-      body:`Под фотографией: «Пассажиры “Ольхи” сходят на берег. Поисковая операция завершена».
+      title:'Некролог с пометкой редактора|Obituary with an editor’s mark|Necrológica con una nota del editor|Avis de décès annoté|Nachruf mit Redaktionsvermerk',
+      date:'17 ноября · пробная полоса|17 November · proof page|17 de noviembre · prueba|17 novembre · épreuve|17. November · Andruck',
+      body:`«Лоцман Артём Руднев погиб в 23:17 в результате несчастного случая. Начальник спасательной службы Лев Громов лично прибыл к западному причалу. “Мне нечего было ему сказать. Я просто сидел рядом, пока шёл дождь”».
 
-На снимке капитан Рудина протягивает руку пожилой женщине. За ними цветёт сирень. Карандашом обведён один цветок. На полях почерк фотографа:
+На полях красным: «Набрано 22:52. Время смерти сверить перед выпуском».
 
-«Это мой снимок с открытия переправы в мае. Сегодня мать Лизы ждёт у ограды. Вахтёр уже дважды просил её уйти. Я показала ей вырезку, и она нашла Лизу на фото. Девочка держит букет, а за ней стою я. Мы обе отчётливо помним тот день».
+С оборота проступает карандашная записка редактора: «Громов видел эту полосу первым и просил оставить 23:17. Мне бы спросить, откуда такая точность. Но он привёл с собой Веру. Она всё время держала его за рукав».|
+“Harbour pilot Artyom Rudnev died in an accident at 23:17. Rescue chief Lev Gromov came to the west dock himself. ‘There was nothing I could say to him. I just sat beside him in the rain.’”
 
-К обороту приколота копия редакционной пометы: «Фото из архива запросило управление порта».|
-Caption: “Alder passengers come ashore. Search called off.”
+In red ink: “Set at 22:52. Check the time of death before printing.”
 
-Captain Rudina is helping an older woman to her feet. Lilacs bloom behind them. Someone has circled a blossom. The photographer wrote in the margin:
+A pencilled note shows through from the back: “Gromov saw this page first and asked us to leave 23:17. I should have asked how he could be so sure. But he brought Vera. She never let go of his sleeve.”|
+«El práctico Artiom Rudnev murió en un accidente a las 23:17. Lev Gromov, jefe de rescate, acudió al muelle oeste. “No tenía nada que decirle. Me quedé a su lado bajo la lluvia”».
 
-“I took this when the ferry opened in May. Tonight Liza's mother is waiting by the fence. The guard has asked her to leave twice. She found Liza in the clipping. Her daughter is holding a bouquet. I'm standing right behind her. We both remember that day.”
+En rojo: «Compuesto a las 22:52. Confirmar hora de la muerte antes de imprimir».
 
-On the back: “The harbour office requested an archive photo.”|
-Pie de foto: «Desembarcan los pasajeros del Aliso. Búsqueda concluida».
+Al dorso: «Gromov leyó la página primero y pidió que dejáramos las 23:17. Debí preguntar cómo podía estar tan seguro. Pero vino con Vera. Ella no soltó su manga».|
+« Le pilote Artëm Roudnev est mort dans un accident à 23 h 17. Lev Gromov, chef des secours, est venu au quai ouest en personne. “Je n’avais rien à lui dire. Je suis resté assis sous la pluie à côté de lui.” »
 
-La capitana Rudina ayuda a una anciana. Detrás florecen las lilas. La fotógrafa rodeó una flor y escribió:
+En rouge : « Composé à 22 h 52. Vérifier l’heure du décès. »
 
-«La hice al inaugurarse el servicio en mayo. Hoy la madre de Liza espera junto a la verja. El guardia ya le pidió dos veces que se vaya. Encontró a Liza en la foto, con un ramo. Yo estoy detrás. Las dos recordamos aquel día».
+Au dos : « Gromov a vu la page le premier et a demandé de garder 23 h 17. J’aurais dû demander comment il le savait. Mais il est venu avec Vera. Elle n’a pas lâché sa manche. »|
+„Der Lotse Artjom Rudnew starb um 23:17 bei einem Unfall. Rettungsleiter Lew Gromow kam selbst zum Westkai. ,Ich hatte ihm nichts zu sagen. Ich saß einfach neben ihm im Regen.‘“
 
-Al dorso: «La oficina del puerto solicitó una foto de archivo».|
-Légende : « Les passagers de L’Aulne débarquent. Les recherches sont terminées. »
+In Rot: „Gesetzt um 22:52. Todeszeit vor Druck prüfen.“
 
-La capitaine Roudina aide une femme âgée. Des lilas fleurissent derrière elles. La photographe a entouré une fleur :
-
-« J’ai pris cette photo à l’inauguration du ferry en mai. Ce soir la mère de Liza attend à la grille. Le gardien lui a demandé deux fois de partir. Elle a trouvé Liza sur la photo, un bouquet à la main. Je suis juste derrière. Nous nous souvenons toutes les deux de ce jour. »
-
-Au dos : « Photo d’archives demandée par la capitainerie. »|
-Bildunterschrift: „Die Passagiere der Erle gehen an Land. Suche beendet.“
-
-Kapitänin Rudina hilft einer älteren Frau. Hinter ihnen blüht Flieder. Die Fotografin hat eine Blüte eingekreist:
-
-„Das Bild entstand zur Eröffnung im Mai. Heute wartet Lisas Mutter am Zaun. Der Wachmann hat sie schon zweimal weggeschickt. Auf dem Bild fand sie Lisa mit einem Blumenstrauß. Ich stehe hinter ihr. Wir erinnern uns beide an den Tag.“
-
-Auf der Rückseite: „Archivfoto von der Hafenleitung angefordert.“`,
+Auf der Rückseite: „Gromow sah die Seite zuerst und bat, 23:17 stehen zu lassen. Ich hätte fragen sollen, woher er es so genau wusste. Aber er brachte Wera mit. Sie ließ seinen Ärmel nicht los.“`,
     },
     kitchen:{
       art:'receipt',
-      title:'Талон с одиннадцатой порцией|Stub for the eleventh meal|Vale de la undécima ración|Ticket du onzième repas|Bon für die elfte Portion',
-      date:'18 ноября · 02:11|18 November · 02:11|18 de noviembre · 02:11|18 novembre · 2 h 11|18. November · 02:11',
-      body:`«Горячий чай — 11. СГ-4. Получил В. Седов».
+      title:'Два чая у западного окна|Two teas at the west window|Dos tés junto a la ventana oeste|Deux thés près de la fenêtre ouest|Zwei Tees am Westfenster',
+      date:'17 ноября · 22:46|17 November · 22:46|17 de noviembre · 22:46|17 novembre · 22 h 46|17. November · 22:46',
+      body:`Два чая. Один без сахара. Не оплачено.
 
-На обратной стороне рукой повара:
+Повар дописал: «Руднев ждал у окна, напротив него стояла ещё горячая чашка. Фёдор Власов пришёл в рабочих рукавицах и даже не сел. Сказал: “В списке было пятнадцать. Ты привёз на берег двенадцать. Я стоял у сходней и считал”. Руднев ответил: “Их забрали с борта уже после спасения. Я видел, кто за ними пришёл”.
 
-«Меня пустили до решётки. За ней девочка стояла босиком на пальто капитана, чтобы ноги не стыли на бетоне. Спросила, привезут ли маму. Седов сказал, что уже привезли, и показал куда-то за дверь. Девочка пошла за ним.
+Фёдор опрокинул чашку рукавицей. Я пошёл за тряпкой, а когда вернулся, Руднев уже был один. Он положил деньги и оставил мне визитку Веры: “Если не приду к утру, позвони дочке. Пусть сама пойдёт к редактору”».|
+Two teas. One without sugar. Unpaid.
 
-Потом он вернулся за чайником. Я спросил про мать. Он посмотрел на мой талон и тихо сказал: “Десять порций”. Я кивнул и оставил одиннадцать».|
-“Hot tea — 11. DG-4. Received by V. Sedov.”
+The cook added: “Rudnev was at the window with a second hot cup across from him. Fyodor Vlasov came in with work gloves still on. He didn't sit. ‘Fifteen people on the list. You brought twelve ashore. I counted them at the gangway.’ Rudnev said, ‘Someone took them off the boat after the rescue. I saw who came for them.’
 
-The cook wrote on the back:
+“Fyodor knocked the cup over with his glove. I went for a cloth. When I got back, Rudnev was alone. He left money and Vera's card. ‘If I'm not back by morning, call my daughter. Tell her to go to the editor herself.’”|
+Dos tés. Uno sin azúcar. Pendiente de pago.
 
-“They only let me as far as the grille. Behind it a barefoot girl stood on the captain's coat to keep her feet off the concrete. She asked if they were bringing her mum. Sedov said she was there already and gestured beyond the door. The girl followed him.
+«Rudnev esperaba junto a la ventana. Fiódor Vlásov llegó con guantes de trabajo. Ni se sentó. “En la lista había quince. Trajiste a doce. Los conté en la pasarela”. Rudnev dijo: “Se los llevaron del barco después del rescate. Vi quién vino a por ellos”.
 
-“He came back for the kettle. I asked about the mother. He glanced at my stub and said quietly, ‘Ten meals.’ I nodded and wrote down eleven.”|
-«Té caliente: 11. GS-4. Recibió V. Sedov».
+»Fiódor volcó la taza. Fui por un paño. Al volver, Rudnev estaba solo. Dejó dinero y la tarjeta de Vera. “Si no vuelvo por la mañana, llama a mi hija. Que vaya ella a ver al editor”».|
+Deux thés. Un sans sucre. En attente de paiement.
 
-Al dorso, el cocinero:
+« Roudnev attendait près de la fenêtre. Fiodor Vlassov est entré en gants de travail. Il n’a pas pris de chaise. “Quinze personnes sur la liste. Tu en as ramené douze. Je les ai comptées.” Roudnev a dit : “On les a emmenées après le sauvetage. J’ai vu qui est venu les chercher.”
 
-«No me dejaron pasar de la verja. Una niña descalza estaba de pie sobre el abrigo de la capitana. Preguntó si traerían a su madre. Sedov dijo que ya estaba allí y señaló la puerta. La niña lo siguió.
+» Fiodor a renversé la tasse. Quand je suis revenu avec un chiffon, Roudnev était seul. Il a laissé de l’argent et la carte de Vera. “Si je ne reviens pas demain, appelle ma fille. Qu’elle aille voir le rédacteur elle-même.” »|
+Zwei Tees. Einer ohne Zucker. Noch offen.
 
-»Volvió por la tetera. Le pregunté por la madre. Miró el papel y dijo en voz baja: “Diez raciones”. Asentí y apunté once».|
-« Thé chaud : 11. GS-4. Reçu par V. Sedov. »
+„Rudnew wartete am Fenster. Fjodor Wlassow kam mit Arbeitshandschuhen herein. Er setzte sich nicht. ,Fünfzehn auf der Liste. Zwölf hast du an Land gebracht. Ich habe sie gezählt.‘ Rudnew sagte: ,Nach der Rettung wurden sie vom Schiff geholt. Ich habe gesehen, wer kam.‘
 
-Au dos, le cuisinier :
-
-« On m’a laissé aller jusqu’à la grille. Derrière, une fillette pieds nus se tenait sur le manteau de la capitaine. Elle a demandé si on allait chercher sa mère. Sedov a désigné la porte : elle était déjà là, a-t-il dit. La petite l’a suivi.
-
-» Il est revenu prendre la bouilloire. J’ai demandé où était la mère. Il a regardé mon ticket. “Dix repas”, a-t-il dit tout bas. J’ai acquiescé et j’en ai marqué onze. »|
-„Heißer Tee: 11. TG-4. Empfang: V. Sedow.“
-
-Die Notiz des Kochs:
-
-„Ich durfte nur bis zum Gitter. Dahinter stand ein barfüßiges Mädchen auf dem Mantel der Kapitänin. Es fragte nach seiner Mutter. Sedow deutete zur Tür und sagte, sie sei schon da. Das Mädchen folgte ihm.
-
-Er kam wegen der Kanne zurück. Ich fragte nach der Mutter. Er sah auf meinen Bon. ,Zehn Portionen‘, sagte er leise. Ich nickte und schrieb elf auf.“`,
+Fjodor stieß die Tasse um. Als ich mit einem Lappen zurückkam, war Rudnew allein. Er ließ Geld und Weras Karte da. ,Wenn ich bis morgen nicht da bin, ruf meine Tochter an. Sie soll selbst zur Redaktion gehen.‘“`,
     },
     rail:{
       art:'manifest',
-      title:'Лист перевода на служебный путь|Service siding transfer sheet|Hoja de traslado al apartadero|Feuille de transfert sur voie de service|Übergabeschein fürs Dienstgleis',
-      date:'18 ноября · 02:08|18 November · 02:08|18 de noviembre · 02:08|18 novembre · 2 h 08|18. November · 02:08',
-      body:`Откуда: аварийный сход с парома «Ольха». Сколько: одиннадцать человек. Куда: служебный тупик СГ-4. Сопровождение: В. Седов, управление порта.
+      title:'Две накладные на место 17|Two waybills for item 17|Dos albaranes para el bulto 17|Deux bordereaux pour le colis 17|Zwei Frachtbriefe für Stück 17',
+      date:'18 ноября · 00:28 и 00:41|18 November · 00:28 and 00:41|18 de noviembre · 00:28 y 00:41|18 novembre · 0 h 28 et 0 h 41|18. November · 00:28 und 00:41',
+      body:`00:28. Место 17. Масса 102 кг. Выдано в боковой зал станции. Получатель расписался и забрал белый экземпляр.
 
-В графе «время убытия» стоит прочерк. Внизу, на отрываемой части, сохранилась строчка: «04:10. Контрольный сброс. Сухая галерея принята пустой». Под ней та же подпись, поставленная в 02:08.
+00:41. Место 17. Масса 26 кг. Выдано в зал прощания. В графе «получатель» заранее проставлена фамилия Руднева.
 
-Станционный дежурный приписал: «Передал в диспетчерскую, что люди по списку обратно не выходили. Седов ответил: “Сверяйся с полосой в газете”».|
-From: emergency landing, ferry Alder. Number: eleven people. To: service spur DG-4. Escort: V. Sedov, harbour office.
+Оба раза груз взвешивала Анна Вейц. Красная запись на копирке: «Накладные сказали скрепить и считать одной. Я оставила обе». У первой отрезан угол с подписью. Край не оборван: по нему видны две прямые полосы от ножниц.|
+00:28. Item 17. Weight: 102 kg. Released to the station side hall. The recipient signed and took the white copy.
 
-The departure field is blank. The tear-off slip reads, “04:10. Scheduled release. Dry Gallery verified empty.” It bears the same signature, written at 02:08.
+00:41. Item 17. Weight: 26 kg. Released to the viewing room. Rudneva's name had already been entered as recipient.
 
-The station clerk added, “I told dispatch that nobody on the list had come back out. Sedov said, ‘Read the paper.’”|
-Origen: desembarco de emergencia del Aliso. Personas: once. Destino: apartadero GS-4. Escolta: V. Sedov, capitanía.
+Anna Veitz weighed it both times. On the carbon copy in red: “They told me to staple the waybills together and file them as one. I kept both.” The signature corner on the first has been cut away. Two straight scissor marks remain.|
+00:28. Bulto 17, 102 kg. Entregado en la sala lateral de la estación. El receptor firmó y se llevó el original blanco.
 
-La casilla de salida está vacía. En el resguardo: «04:10. Descarga programada. Galería Seca verificada vacía». Misma firma, puesta a las 02:08.
+00:41. Bulto 17, 26 kg. Entregado en la sala de despedida. «Rudneva» ya figuraba como receptora.
 
-El encargado avisó de que nadie había vuelto. Sedov respondió: «Lee el periódico».|
-Origine : débarcadère de secours de L’Aulne. Effectif : onze. Destination : voie de service GS-4. Escorte : V. Sedov, capitainerie.
+Anna Veitz hizo ambos pesajes. En rojo: «Me dijeron que grapara los albaranes y los archivara como uno. Guardé los dos». En el primero recortaron con tijeras la esquina de la firma.|
+0 h 28. Colis 17, 102 kg. Remis dans la salle latérale de la gare. Le destinataire a signé et pris l’original blanc.
 
-La case de sortie est vide. En bas : « 4 h 10. Lâcher d’eau. Galerie sèche vérifiée vide. » Même signature, à 2 h 08.
+0 h 41. Colis 17, 26 kg. Livré en salle d’adieu. Le nom Roudneva figurait déjà dans la case du destinataire.
 
-L’agent de gare a signalé qu’aucune des personnes n’était ressortie. Sedov a répondu : « Lis le journal. »|
-Von: Notanleger der Erle. Personen: elf. Ziel: Dienstgleis TG-4. Begleitung: V. Sedow, Hafenleitung.
+Anna Veitz a effectué les deux pesées. En rouge : « On m’a dit d’agrafer les bordereaux et de les compter comme un seul. J’ai gardé les deux. » Le coin de la signature a été découpé sur le premier.|
+00:28. Frachtstück 17, 102 kg. Ausgabe im Seitensaal des Bahnhofs. Der Empfänger unterschrieb und nahm das weiße Original.
 
-Das Feld für den Rückweg ist leer. Unten steht: „04:10. Planmäßige Wasserabgabe. Trockengalerie als leer bestätigt.“ Dieselbe Unterschrift, um 02:08.
+00:41. Frachtstück 17, 26 kg. Ausgabe im Abschiedsraum. Im Empfängerfeld stand bereits Rudnewa.
 
-Der Bahnhofswärter meldete, dass niemand zurückkam. Sedow antwortete: „Lies die Zeitung.“`,
+Anna Weitz wog beide Sendungen. In Rot: „Ich sollte beide Frachtbriefe als einen abheften. Ich behielt beide.“ Beim ersten wurde die Ecke mit der Unterschrift abgeschnitten.`,
     },
     studio:{
       art:'film',
-      title:'Монтажный лист «Отбой»|Edit sheet: “Stand down”|Hoja de montaje «Fin de la búsqueda»|Feuille de montage «Fin des recherches»|Schnittblatt „Suche einstellen“',
-      date:'18 ноября · дорожка 2|18 November · track 2|18 de noviembre · pista 2|18 novembre · piste 2|18. November · Tonspur 2',
-      body:`Три раскадровки звука. Под первой монтажёр написал: «В эфир». Под второй и третьей: «Снять». За листком осталась расшифровка целиком.
+      title:'Три кадра под навесом|Three frames under the canopy|Tres fotogramas bajo el toldo|Trois vues sous l’auvent|Drei Bilder unter dem Vordach',
+      date:'18 ноября · контактный отпечаток|18 November · contact print|18 de noviembre · hoja de contactos|18 novembre · planche-contact|18. November · Kontaktabzug',
+      body:`Кадр 8. Станционный навес. Перед дверью стоят два человека. Одного закрыло стойкой, у второго в руках конверт.
 
-— Седов, ты слышишь? Все на берегу. Все в безопасности?
-[Три удара по трубе. Пауза. Четвёртый удар.]
-— Тогда почему дверь заперта снаружи? Лиза, отойди от стены. Там вода.
+Кадр 9. Второй поворачивается. Это Вера. Она протягивает конверт тому, кого закрыло стойкой.
 
-В эфир ушло: «Все на берегу. Все в безопасности». Слова «Седов, ты слышишь?» и всё после четвёртого удара вырезаны. На краю ленты белым карандашом: «Принял В. С.».|
-Three sections of the audio track. Under the first the editor wrote, “Air.” Under the other two, “Cut.” The complete transcript was left behind the sheet.
+Кадр 10. Через стекло видно Анну Вейц у весов. Она держит телефон у уха. Вера уже уходит, но в отражении под фонарём всё ещё стоят двое.
 
-“Sedov, can you hear me? Everyone's ashore. Everyone's safe?”
-[Three knocks on a pipe. A pause. A fourth.]
-“Then why's the door locked from outside? Liza, get away from the wall. There's water.”
+На конверте с плёнкой: «Вера сказала, что в эту ночь на станции не была. Я отдал ей увеличенный девятый кадр. Она долго рассматривала его и попросила проверить, был ли конверт запечатан».|
+Frame 8. Two people stand under the station canopy. A support post hides one. The other holds an envelope.
 
-Only the first half of the question went out over the radio. Her asking for Sedov and everything after the fourth knock were cut. On the tape edge, in white pencil: “Approved V. S.”|
-Tres tramos de audio. Bajo el primero, «Emitir». Bajo los otros, «Cortar». Detrás quedó la transcripción íntegra.
+Frame 9. The second person turns. It's Vera. She hands the envelope to the person behind the post.
 
-«Sedov, ¿me oyes? Todos en tierra. ¿Todos a salvo?»
-[Tres golpes en una tubería. Pausa. Un cuarto.]
-«Entonces ¿por qué cerraron la puerta desde fuera? Liza, aléjate de la pared. Hay agua».
+Frame 10. Anna Veitz is visible through the window at the scales with a telephone to her ear. Vera is leaving, but there are still two reflections under the lamp.
 
-En la radio solo se oyó media pregunta. Cortaron la mención a Sedov y todo lo posterior al cuarto golpe. A lápiz: «Aprobado, V. S.».|
-Trois segments sonores. Sous le premier : « Diffuser ». Sous les deux autres : « Couper ». La transcription intégrale est restée derrière la feuille.
+On the sleeve: “Vera said she wasn't at the station that night. I gave her a blowup of frame nine. She looked at it for a long time and asked me to check if the envelope had been sealed.”|
+Fotograma 8. Dos personas bajo el toldo. Una queda oculta por un poste. La otra sostiene un sobre.
 
-« Sedov, tu m’entends ? Tout le monde est à terre. Tout le monde est en sécurité ? »
-[Trois coups sur un tuyau. Une pause. Un quatrième.]
-« Alors pourquoi la porte est-elle verrouillée de l’extérieur ? Liza, éloigne-toi du mur. Il y a de l’eau. »
+Fotograma 9. La segunda se gira. Es Vera. Entrega el sobre a quien está detrás del poste.
 
-Seule la première moitié de la question est passée à la radio. L’appel à Sedov et la fin ont été coupés. Au crayon blanc : « Validé V. S. »|
-Drei Tonabschnitte. Unter dem ersten steht „Senden“, unter den anderen „Schneiden“. Dahinter liegt die vollständige Abschrift.
+Fotograma 10. Tras el cristal, Anna Veitz habla por teléfono al lado de la báscula. Vera se va. Bajo la luz siguen reflejándose dos figuras.
 
-„Sedow, hörst du mich? Alle an Land. Alle in Sicherheit?“
-[Drei Schläge gegen ein Rohr. Pause. Ein vierter.]
-„Warum ist dann die Tür von außen abgeschlossen? Lisa, weg von der Wand. Da ist Wasser.“
+En la funda: «Vera dijo que no estuvo en la estación esa noche. Le di una ampliación del nueve. La miró mucho rato y me pidió que comprobara si el sobre estaba cerrado».|
+Vue 8. Deux personnes sous l’auvent. Un poteau cache l’une. L’autre tient une enveloppe.
 
-Über Funk lief nur der halbe Fragesatz. Die Anrede und alles nach dem vierten Schlag wurden geschnitten. Am Rand: „Freigabe V. S.“`,
+Vue 9. La seconde se retourne. C’est Vera. Elle tend l’enveloppe à la personne derrière le poteau.
+
+Vue 10. Derrière la vitre, Anna Veitz téléphone près de la balance. Vera s’éloigne. Sous la lampe, on distingue toujours deux reflets.
+
+Sur la pochette : « Vera dit qu’elle n’était pas à la gare cette nuit-là. Je lui ai donné un agrandissement de la vue neuf. Elle l’a regardé longtemps, puis elle a demandé si l’enveloppe était bien cachetée. »|
+Bild 8. Zwei Personen unter dem Vordach. Ein Pfosten verdeckt eine. Die andere hält einen Umschlag.
+
+Bild 9. Die zweite dreht sich um. Es ist Wera. Sie reicht den Umschlag hinter den Pfosten.
+
+Bild 10. Hinter der Scheibe telefoniert Anna Weitz an der Waage. Wera geht. Unter der Lampe spiegeln sich immer noch zwei Gestalten.
+
+Auf der Hülle: „Wera sagte, sie sei in jener Nacht nicht am Bahnhof gewesen. Ich gab ihr eine Vergrößerung von Bild neun. Sie sah lange darauf und bat mich zu prüfen, ob der Umschlag versiegelt war.“`,
     },
     observatory:{
       art:'letter',
-      title:'Наблюдение с высоты|Observation from the hill|Observación desde la colina|Observation depuis la colline|Beobachtung vom Hügel',
-      date:'18 ноября · 03:06|18 November · 03:06|18 de noviembre · 03:06|18 novembre · 3 h 06|18. November · 03:06',
-      body:`С башни видно створки сухой галереи. Слева от них выцвели буквы «СГ-4». Шум старой трубы слышно даже здесь: три удара. Пауза. Четвёртый. Дежурный зарисовал ритм, потому что не мог уснуть.
+      title:'Наблюдение с западной башни|West tower observation|Observación desde la torre oeste|Observation depuis la tour ouest|Beobachtung vom Westturm',
+      date:'17 ноября · 23:03–23:23|17 November · 23:03–23:23|17 de noviembre · 23:03–23:23|17 novembre · 23 h 03–23 h 23|17. November · 23:03–23:23',
+      body:`23:03. На западном причале зажёгся прожектор. Спасательный катер стоит у лестницы. Слева от него человек в светлой походной куртке. Имени не различить даже в трубу.
 
-В 03:06 за решёткой зажглась спичка. Потом вторая. В её свете женщина, похожая на Рудину, подсадила девочку к верхнему окну. Ребёнок держал телефон, пока спичка не погасла.
+23:17. Лодочный колокол ударил дважды. От воды никто не подавал сигнала. Катер по-прежнему у лестницы.
 
-У западного выхода темно, и уровень воды там пока низкий. Если отправить людей сейчас, они успеют.|
-From the tower you can see the Dry Gallery doors. The faded marking reads DG-4. Even up here the old pipe is audible: three knocks, a pause, a fourth. The observer sketched the rhythm because it kept him awake.
+23:23. Первый вызов к западному причалу по воздуху. Перед вызовом в кадре прожектора двое. Третий появляется уже после.
 
-At 03:06 a match flared behind the grille, then another. In its light, a woman who looked like Rudina lifted a girl to the upper window. The child held up a phone until the match went out.
+Дежурный добавил: «В утренней сводке сказано, что катер Громова до 23:40 был за внешним молом. На снимках один и тот же бортовой номер. Странно, что меня просят исправить время, а номер заклеить».|
+23:03. The west dock floodlight came on. A rescue boat is at the ladder. A person in a pale outdoor jacket stands to its left. No name visible, even through the telescope.
 
-The west exit is dark and the water there is still low. If help goes now, there's time.|
-Desde la torre se ven las puertas de la Galería Seca y la marca GS-4. La tubería vieja da tres golpes, espera y da un cuarto. El observador anotó el ritmo.
+23:17. The boat bell rang twice. No signal from the water. The boat is still by the ladder.
 
-A las 03:06 se encendieron dos cerillas tras la reja. A su luz, una mujer que parecía Rudina alzó a una niña hasta la ventana alta. La niña sostuvo un teléfono hasta que se apagó la luz.
+23:23. The first call to the west dock over the radio. Two people in the light before the call. A third arrives afterward.
 
-En la salida oeste el agua aún está baja. Si mandan ayuda ahora, llegarán a tiempo.|
-De la tour, on voit les portes de la galerie sèche et le marquage GS-4. Le vieux tuyau cogne trois fois, s’arrête, puis cogne une quatrième fois. L’observateur a noté le rythme.
+The observer added: “The morning report places Gromov's boat beyond the outer breakwater until 23:40. The photographs show the same hull number. Odd that they're asking me to change the time and cover the number.”|
+23:03. Se encendió el foco del muelle oeste. Lancha de rescate junto a la escalera. Al lado, alguien con chaqueta clara.
 
-À 3 h 06, deux allumettes ont brûlé derrière la grille. Une femme qui ressemblait à Roudina a soulevé une fillette jusqu’à la fenêtre haute. L’enfant a tenu un téléphone jusqu’à ce que la flamme s’éteigne.
+23:17. Dos campanadas. Ninguna señal desde el agua. La lancha sigue allí.
 
-À la sortie ouest, l’eau est encore basse. Les secours ont le temps s’ils partent maintenant.|
-Vom Turm sieht man die Türen der Trockengalerie und die verblichene Markierung TG-4. Das alte Rohr klopft dreimal, macht eine Pause und klopft ein viertes Mal. Der Beobachter notierte den Rhythmus.
+23:23. Primer aviso por radio. Había dos figuras a la luz del foco; la tercera llegó después.
 
-Um 03:06 leuchteten zwei Streichhölzer hinter dem Gitter auf. Eine Frau, die wie Rudina aussah, hob ein Mädchen ans obere Fenster. Das Kind hielt ein Telefon hoch, bis die Flamme erlosch.
+«El parte sitúa la lancha de Gromov tras el rompeolas hasta las 23:40. En las fotos se ve el mismo número del casco. Quieren que cambie la hora y tape el número».|
+23 h 03. Projecteur allumé au quai ouest. La vedette est à l’échelle. À gauche, une personne en veste claire.
 
-Am Westausgang ist das Wasser noch niedrig. Wenn die Helfer jetzt aufbrechen, schaffen sie es.`,
+23 h 17. Deux coups de cloche. Aucun signal depuis l’eau. La vedette est toujours là.
+
+23 h 23. Premier appel radio. Deux silhouettes sous le projecteur avant l’appel. Une troisième arrive ensuite.
+
+« Le rapport situe la vedette de Gromov derrière la digue jusqu’à 23 h 40. Le numéro de coque est le même sur les photos. On me demande de changer l’heure et de masquer le numéro. »|
+23:03. Das Flutlicht am Westkai geht an. Das Rettungsboot liegt an der Leiter. Links davon jemand in heller Jacke.
+
+23:17. Zwei Glockenschläge. Kein Signal vom Wasser. Das Boot liegt noch an der Leiter.
+
+23:23. Erster Funkspruch zum Kai. Davor zwei Personen im Licht. Eine dritte kommt später hinzu.
+
+„Laut Bericht war Gromows Boot bis 23:40 hinter der Mole. Auf den Fotos ist dieselbe Rumpfnummer. Ich soll die Uhrzeit ändern und die Nummer abdecken.“`,
     },
     printshop:{
       art:'proof',
-      title:'Показания из снятой полосы|Testimony from the pulled front page|Testimonio retirado de portada|Témoignage retiré de la une|Aussage von der zurückgezogenen Titelseite',
-      date:'17 ноября · рукопись капитана|17 November · captain’s manuscript|17 de noviembre · manuscrito de la capitana|17 novembre · manuscrit de la capitaine|17. November · Manuskript der Kapitänin',
-      body:`Место для завтрашней полосы занял экстренный выпуск. Под пробным оттиском остался лист с одиннадцатью подписями. Первой расписалась капитан.
+      title:'Три имени между строк|Three names in the margins|Tres nombres entre líneas|Trois noms entre les lignes|Drei Namen am Rand',
+      date:'18 ноября · снято с полосы|18 November · pulled from the front page|18 de noviembre · retirado de portada|18 novembre · retiré de la une|18. November · von der Titelseite genommen',
+      body:`Из речи, которую Руднев хотел напечатать, осталось четыре строки:
 
-«Электрик Егор Белов собирался дать показания о двух рабочих, пропавших после ночной смены. Сегодня утром диспетчер Седов объявил, что Белов утонул. Вечером мы видели Белова живым из окон “Ольхи”. Седов вёл его по настилу к служебной двери, держал под руку. Белов успел обернуться. “Скажите им, что я здесь”.
+«Мельников, Авдеев, Силантьев. Когда их вывели с катера, они были живы. Авдеев просил передать жене, что успел сойти на берег. Утром я пришёл к ней домой, а у неё на столе уже лежало извещение о смерти».
 
-Седов поднял голову. Окна были освещены, он видел наши лица. Пишу имена всех, пока могу спросить, как они пишутся».
+Наборщик исправил одну букву в фамилии и по привычке поднял старые полосы, чтобы свериться. Там все трое числились спасёнными. Под каждым именем стояла дата рождения. Архивную полосу напечатали шесть лет назад.
 
-Одиннадцатая подпись выведена очень крупно. «Лиза».|
-A special edition took the place of tomorrow's front page. Under the proof lies a sheet with eleven signatures. The captain signed first.
+Внизу листка совсем свежим почерком: «Вера, если ищешь отца, сначала найди того, кто подписал эти три извещения».|
+Four lines remain of the statement Rudnev wanted printed:
 
-“The electrician Egor Belov was due to testify about two workers who vanished after a night shift. This morning Sedov announced that Belov had drowned. Tonight we saw Belov alive through the windows of the Alder. Sedov was walking him to the service door, holding him by the arm. Belov looked back. ‘Tell them I'm here.’
+“Melnikov, Avdeev, Silantyev. They were alive when they were taken off the boat. Avdeev asked me to tell his wife he'd made it to shore. I went to her house in the morning. His death notice was already on the table.”
 
-“Sedov looked up. Our windows were lit. He saw our faces. I'm writing all the names down while I can still ask how to spell them.”
+The typesetter corrected a letter and pulled old pages to check the spelling. All three were listed as rescued. Birth dates under each name. The archive page was printed six years ago.
 
-The eleventh signature is very large. “Liza.”|
-La edición especial sustituyó la portada de mañana. Bajo la prueba hay once firmas. La capitana firmó primero.
+In fresh handwriting at the bottom: “Vera, if you're looking for your father, find whoever signed those three notices first.”|
+Quedan cuatro líneas de la declaración de Rudnev:
 
-«El electricista Egor Belov iba a declarar sobre dos obreros desaparecidos. Sedov anunció esta mañana que se había ahogado. Esta noche, desde el Aliso, vimos a Belov vivo. Sedov lo llevaba del brazo hacia la puerta de servicio. Belov se volvió. “Díganles que estoy aquí”.
+«Mélnikov, Avdéiev, Silántiev. Estaban vivos cuando los sacaron de la lancha. Avdéiev me pidió que avisara a su esposa de que había llegado a tierra. Fui a su casa al amanecer. El acta de defunción ya estaba en la mesa».
 
-»Sedov alzó la vista y vio nuestras caras por las ventanas iluminadas. Anoto los nombres mientras aún puedo preguntar cómo se escriben».
+El tipógrafo buscó los apellidos en el archivo. Los tres figuraban como rescatados, con sus fechas de nacimiento. La página era de hacía seis años.
 
-La undécima firma es muy grande. «Liza».|
-L’édition spéciale a remplacé la une de demain. Sous l’épreuve, onze signatures. La capitaine a signé la première.
+Una nota reciente: «Vera, si buscas a tu padre, busca primero a quien firmó esas tres actas».|
+Il reste quatre lignes du texte de Roudnev :
 
-« L’électricien Egor Belov devait témoigner au sujet de deux ouvriers disparus. Ce matin Sedov l’a déclaré noyé. Ce soir, depuis L’Aulne, nous l’avons vu vivant. Sedov le tenait par le bras, en direction de la porte de service. Belov s’est retourné. “Dites-leur que je suis ici.”
+« Melnikov, Avdeïev, Silantiev. Ils étaient vivants en quittant la vedette. Avdeïev m’a demandé de dire à sa femme qu’il avait atteint le rivage. Je suis passé chez elle le matin. L’avis de décès était déjà sur la table. »
 
-» Sedov a levé les yeux. Les fenêtres éclairaient nos visages. J’écris tous les noms pendant que je peux encore demander comment ils s’écrivent. »
+Le typographe a vérifié les noms dans les archives. Tous trois figuraient parmi les rescapés, dates de naissance à l’appui. La page datait de six ans.
 
-La onzième signature est très grande. « Liza. »|
-Die Sonderausgabe verdrängte die morgige Titelseite. Unter dem Andruck liegen elf Unterschriften. Die Kapitänin steht an erster Stelle.
+Une note récente : « Vera, si tu cherches ton père, commence par celui qui a signé ces trois avis. »|
+Vier Zeilen von Rudnews Erklärung sind geblieben:
 
-„Der Elektriker Jegor Below sollte über zwei verschwundene Arbeiter aussagen. Heute früh meldete Sedow ihn als ertrunken. Heute Abend sahen wir Below lebend von der Erle aus. Sedow führte ihn am Arm zur Diensttür. Below drehte sich um. ,Sagt ihnen, dass ich hier bin.‘
+„Melnikow, Awdejew, Silantjew. Sie lebten, als man sie vom Boot holte. Awdejew bat mich, seiner Frau zu sagen, er habe das Ufer erreicht. Am Morgen ging ich zu ihr. Die Todesnachricht lag schon auf dem Tisch.“
 
-Sedow sah zu uns hinauf. Die Fenster waren hell. Er sah unsere Gesichter. Ich schreibe die Namen auf, solange ich fragen kann, wie man sie schreibt.“
+Der Setzer prüfte die Namen im Archiv. Alle drei galten als gerettet, mit Geburtsdatum. Die Seite war sechs Jahre alt.
 
-Die elfte Unterschrift ist sehr groß. „Lisa.“`,
+Eine frische Notiz: „Wera, wenn du deinen Vater suchst, finde zuerst heraus, wer diese drei Nachrichten unterschrieben hat.“`,
     },
   };
-  const brief = `В 02:17 паром «Ольха» вернулся в Северную бухту пустым. Через семь минут поиски свернули. Диспетчер клянётся, что все одиннадцать уже на берегу. Тогда почему мать девочки с парома до сих пор стоит у ограды?|
-At 02:17 the ferry Alder came back to North Bay empty. Seven minutes later the search was called off. The dispatcher swears all eleven are ashore. So why is a girl's mother still waiting at the gate?|
-A las 02:17 el Aliso regresó vacío a la Bahía del Norte. Siete minutos después se suspendió la búsqueda. El controlador jura que los once están en tierra. ¿Por qué la madre de una niña sigue esperando junto a la verja?|
-À 2 h 17, L’Aulne est rentré vide dans la baie du Nord. Sept minutes plus tard, les recherches ont cessé. Le chef de quart jure que les onze sont à terre. Alors pourquoi la mère d’une fillette attend-elle encore à la grille ?|
-Um 02:17 kam die Fähre Erle leer in die Nordbucht zurück. Sieben Minuten später endete die Suche. Der Hafendisponent schwört, alle elf seien an Land. Warum wartet dann die Mutter eines Mädchens noch am Tor?`;
-  const ending = `04:08. Ты передаёшь спасателям адрес, имена и копию подписи Седова. В ответ — только треск. Потом кто-то убавляет громкость рации, и ты слышишь, как близко за стеклом шумит вода.
-
-04:09. «Галерея. Я у западной двери». Ответа нет. Спасатель стучит в трубу три раза. Ждёт. Стучит ещё раз. Из темноты по ту сторону приходит такой же ответ.
-
-«Открываем. Выходят. Одиннадцать». Ты уже тянешься погасить рацию, когда оттуда доносится голос Лизы: «Подождите! Ещё один. Он там один остался».
-
-Сброс отменяют. В эфир передают имена вышедших. После одиннадцатого кто-то рядом с микрофоном хрипло говорит: «Егор Белов. Скажите им, что я здесь». Седов всё это время остаётся на частоте. Он больше ни разу не нажимает кнопку передачи.
-
-Мать Лизы всё ещё у ограды. Девочка просит нести её на руках и всю дорогу сжимает вторую варежку.|
-04:08. You give the rescue crew the address, the names and a copy of Sedov's signature. Only static comes back. Then someone turns down their radio and you hear the water just beyond the glass.
-
-04:09. “Gallery. I'm at the west door.” No answer at first. The rescuer strikes the pipe three times. Waits. Strikes it once more.
-
-“Opening. They're coming out. Eleven.” You're reaching to turn the radio off when Liza's voice comes through: “Wait! One more. He's still in there.”
-
-The release is cancelled. They read out the names over the radio. After the eleventh, someone close to the microphone says hoarsely, “Egor Belov. Tell them I'm here.” Sedov stays on the channel. He never keys the mic again.
-
-Liza's mother is still at the gate. Liza asks to be carried to her and holds the other mitten the whole way.|
-04:08. Das a los rescatistas la dirección, los nombres y una copia de la firma. Solo responde la estática. Luego oyes el agua contra el cristal.
-
-04:09. «Galería. Puerta oeste». Nadie contesta. Un rescatista golpea la tubería tres veces. Espera. Golpea otra vez.
-
-«Abriendo. Van saliendo. Once». Vas a apagar la radio cuando se oye a Liza: «¡Esperen! Uno más. Sigue ahí dentro».
-
-Cancelan la descarga. Leen los nombres por radio. Tras el undécimo, alguien junto al micrófono dice con voz ronca: «Egor Belov. Díganles que estoy aquí». Sedov sigue en la frecuencia. No vuelve a hablar.
-
-La madre de Liza sigue en la verja. La niña pide que la lleven en brazos y aprieta la otra manopla.|
-4 h 08. Tu transmets aux secours le lieu, les noms et la signature. Seuls répondent les parasites. Puis tu entends l’eau battre contre la vitre.
-
-4 h 09. « Galerie. Porte ouest. » Aucune réponse. Un sauveteur frappe trois fois sur le tuyau. Il attend. Frappe encore une fois.
-
-« On ouvre. Ils sortent. Onze. » Tu vas éteindre la radio quand la voix de Liza jaillit : « Attendez ! Encore un. Il est toujours là-dedans. »
-
-Le lâcher est annulé. On lit les noms à la radio. Après le onzième, une voix rauque près du micro dit : « Egor Belov. Dites-leur que je suis ici. » Sedov reste sur la fréquence. Il ne parle plus.
-
-La mère de Liza attend toujours à la grille. La petite demande qu’on la porte et serre l’autre moufle tout le long.|
-04:08. Du funkst den Rettungskräften den Ort, die Namen und eine Kopie der Unterschrift. Erst kommt nur Rauschen. Dann hörst du das Wasser direkt hinter der Scheibe.
-
-04:09. „Galerie. Westtür.“ Keine Antwort. Ein Retter schlägt dreimal gegen das Rohr. Wartet. Schlägt noch einmal.
-
-„Tür geht auf. Sie kommen raus. Elf.“ Du willst den Funk schon ausschalten, als Lisa ruft: „Wartet! Noch einer. Er ist noch da drin.“
-
-Die Wasserabgabe wird abgesagt. Die Namen gehen über Funk. Nach dem elften sagt jemand dicht am Mikrofon mit heiserer Stimme: „Jegor Below. Sagt ihnen, dass ich hier bin.“ Sedow bleibt auf der Frequenz. Er meldet sich nicht mehr.
-
-Lisas Mutter wartet am Zaun. Lisa lässt sich zu ihr tragen und hält auf dem ganzen Weg den anderen Fäustling fest.`;
-  const questions = [
-    {label:'Кто приказал свернуть поиски?', choices:['Смотритель маяка','Диспетчер Виктор Седов','Капитан Надежда Рудина'], answer:1, sources:['lighthouse','studio']},
-    {label:'Куда отправить спасателей?', choices:['К главному причалу','В тоннель под станцией','К западному выходу сухой галереи'], answer:2, sources:['rail','observatory']},
-    {label:'Зачем удерживали пассажиров?', choices:['Они видели Егора Белова живым','Они нашли тайник с деньгами','Они скрыли аварию парома'], answer:0, sources:['printshop']},
-  ];
+  const brief = `Порт объявил лоцмана Артёма Руднева погибшим. Утром его дочери дали открыть гроб. Там осталась только вмятина на ткани. Вере Рудневой нужны люди, которые видели её отца живым, и тот, кто видел его последним.|
+The harbour announced pilot Artyom Rudnev's death. In the morning his daughter was allowed to open the coffin. Only a hollow in the lining remained. Vera Rudneva needs people who saw her father alive, and the one who saw him last.|
+El puerto anunció la muerte del práctico Artiom Rudnev. Por la mañana su hija pudo abrir el ataúd. Solo quedaba un hueco en la tela. Vera necesita encontrar a quienes vieron vivo a su padre y a la última persona que lo vio.|
+Le port a annoncé la mort du pilote Artëm Roudnev. Le matin, sa fille a pu ouvrir le cercueil. Il ne restait qu’un creux dans le tissu. Vera cherche ceux qui ont vu son père vivant et la dernière personne à l’avoir vu.|
+Der Hafen meldete den Tod des Lotsen Artjom Rudnew. Am Morgen durfte seine Tochter den Sarg öffnen. Im Stoff blieb nur eine Mulde zurück. Wera sucht die Menschen, die ihren Vater lebend sahen, und denjenigen, der ihn zuletzt sah.`;
   function artwork(id,ctx,width,height) {
     const item = evidence[id];
     const art = item.art;
@@ -904,38 +849,31 @@ Lisas Mutter wartet am Zaun. Lisa lässt sich zu ihr tragen und hält auf dem ga
     ctx.fillText(localized(item.date),width*.5,height-20,width-42);
     if (art === 'film') {
       const start = 25;
-      const end = width-25;
-      const cut = width*.39;
-      const baseline = 123;
-      ctx.fillStyle = '#343b39';
-      ctx.fillRect(start,64,end-start,116);
-      ctx.fillStyle = '#623b35';
-      ctx.fillRect(cut,64,end-cut,116);
-      ctx.strokeStyle = '#7d8d80';
-      ctx.beginPath();
-      ctx.moveTo(start,baseline);
-      ctx.lineTo(end,baseline);
-      ctx.stroke();
-      ctx.strokeStyle = '#efe0b3';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(start,baseline);
-      const knocks = [width*.49,width*.54,width*.59,width*.70];
-      for (let x=start+2;x<end;x+=2) {
-        const voice = x<cut-4 || x>width*.74 ? Math.abs(Math.sin(x*.056))*23 : 2;
-        const peak = Math.max(...knocks.map(knock=>Math.max(0,40-Math.abs(x-knock)*8)));
-        ctx.lineTo(x,baseline + Math.sin(x*.67)*(voice+peak));
+      const frameWidth = (width-66)/3;
+      for (let frame=0;frame<3;frame++) {
+        const x = start+frame*(frameWidth+8);
+        ctx.fillStyle = '#2c3735';
+        ctx.fillRect(x,64,frameWidth,113);
+        const lantern = x+frameWidth*.73;
+        const light = ctx.createRadialGradient(lantern,94,3,lantern,112,65);
+        light.addColorStop(0,'#e1c28e');
+        light.addColorStop(1,'#34433e');
+        ctx.fillStyle = light;
+        ctx.fillRect(x+5,73,frameWidth-10,91);
+        ctx.fillStyle = '#262928';
+        ctx.fillRect(x+5,73,frameWidth-10,12);
+        ctx.fillRect(x+frameWidth*.31,82,12,83);
+        ctx.fillStyle = '#424b44';
+        ctx.fillRect(x+frameWidth*.70,89,frameWidth*.20,51);
+        ctx.fillStyle = '#263532';
+        ctx.fillRect(x+frameWidth*.42,123,18,40);
+        ctx.beginPath();
+        ctx.ellipse(x+frameWidth*.42+8,116,7,10,0,0,Math.PI*2);
+        ctx.fill();
+        ctx.fillStyle = '#e0cfac';
+        ctx.fillRect(x+frameWidth*.47,frame === 1 ? 128 : 141,18,9);
+        ctx.fillText(String(frame+8),x+frameWidth/2,172);
       }
-      ctx.stroke();
-      ctx.setLineDash([5,4]);
-      ctx.strokeStyle = '#f2b493';
-      ctx.beginPath();
-      ctx.moveTo(cut,67);
-      ctx.lineTo(cut,177);
-      ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.fillStyle = '#e9e3ca';
-      ctx.fillText('02:24',start+38,162);
       return;
     }
     const columns = art==='news' ? 2 : 1;
@@ -963,7 +901,12 @@ Lisas Mutter wartet am Zaun. Lisa lässt sich zu ihr tragen und hält auf dem ga
       ctx.restore();
     }
   }
-  const prefix = 'north-bay-investigation-fourth-knock:';
+  const goal = INVESTIGATION_ROOM_COUNT;
+  const caseRooms = Campaign.mainRooms.slice(0,goal);
+  const finalRoom = caseRooms[goal-1]?.id;
+  const entries = caseRooms.filter(room=>Object.hasOwn(evidence,room.id)).map(room=>room.id);
+  const questions = INVESTIGATION_FINALE?.questions ?? [];
+  const prefix = 'north-bay-investigation-empty-coffin:';
   function read(key) {
     try { return localStorage.getItem(prefix+key) === '1'; } catch { return false; }
   }
@@ -971,14 +914,19 @@ Lisas Mutter wartet am Zaun. Lisa lässt sich zu ihr tragen und hält auf dem ga
     try { localStorage.setItem(prefix+key,'1'); } catch { return false; }
     return true;
   }
+  function ready(progress=Campaign.snapshot()) {
+    return Boolean(questions.length && finalRoom && progress.completed.has(finalRoom) &&
+      entries.length===goal && entries.every(read));
+  }
   function complete(answers) {
-    if (!Object.keys(evidence).every(read)) return false;
+    if (!ready()) return false;
     const correct = questions.every(({answer,sources},index) =>
-      answers[index]?.choice === answer && sources.includes(answers[index]?.source));
+      answers[index]?.choice === answer &&
+      sources.some(number=>caseRooms[number-1]?.id === answers[index]?.source));
     return correct && write('solved');
   }
   return {
-    entries:Object.keys(evidence),
+    entries,goal,finalRoom,
     document(id) {
       const item = evidence[id];
       if (!item) return null;
@@ -986,11 +934,12 @@ Lisas Mutter wartet am Zaun. Lisa lässt sich zu ihr tragen und hält auf dem ga
     },
     artwork,
     has:read,
-    add:id => Object.hasOwn(evidence,id) && write(id),
-    solved:() => read('solved'),
+    add:id => entries.includes(id) && write(id),
+    ready,
+    solved:() => read('solved') && ready(),
     complete,
-    questions:questions.map(({label,choices}) => ({label,choices})),
+    questions:() => questions.map(({label,choices}) => ({label:localized(label),choices:choices.map(localized)})),
     brief:() => localized(brief),
-    ending:() => localized(ending),
+    ending:() => INVESTIGATION_FINALE ? localized(INVESTIGATION_FINALE.ending) : '',
   };
 })();

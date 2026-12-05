@@ -1,5 +1,5 @@
 const get = id => document.getElementById(id);
-const rooms = Campaign.rooms.filter(room=>!room.bonus);
+const rooms = Campaign.mainRooms;
 const archive = Campaign.rooms.find(room=>room.bonus);
 const screens = ['splash','home','rooms','options','exit','mosaic','casefile'];
 let roomIndex = 0;
@@ -89,57 +89,92 @@ function caseSelect(id,label,placeholder,items) {
   field.append(select);
   return field;
 }
-function renderCaseFile(openId) {
-  const found = Investigation.entries.filter(id => Investigation.has(id));
-  const ready = found.length === Investigation.entries.length;
-  const solved = Investigation.solved();
+function caseDocument(room,evidence,open) {
+  const entry = document.createElement('details');
+  entry.className = 'case-evidence-entry';
+  entry.dataset.evidence = room.id;
+  entry.dataset.art = evidence.art;
+  entry.open = open;
+  const head = caseElement('summary',evidence.title);
+  head.append(caseElement('small',t('Комната {0} · {1}',rooms.indexOf(room)+1,t(room.title))));
+  const sheet = document.createElement('article');
+  sheet.className = 'case-document';
+  sheet.append(caseElement('p',evidence.date));
+  if (evidence.art === 'film') {
+    const print = document.createElement('canvas');
+    print.width = 480;
+    print.height = 232;
+    print.className = 'case-print';
+    print.setAttribute('aria-hidden','true');
+    Investigation.artwork(room.id,print.getContext('2d'),print.width,print.height);
+    sheet.append(print);
+  }
+  sheet.append(caseElement('p',evidence.body));
+  entry.append(head,sheet);
+  return entry;
+}
+function renderCaseDocuments(found,openId) {
   const documents = get('caseEvidence');
-  const open = new Set([...documents.querySelectorAll('details[open]')].map(entry=>entry.dataset.evidence));
+  const open = new Set([...documents.querySelectorAll('details[data-evidence][open]')].map(entry=>entry.dataset.evidence));
+  const openChapters = new Set([...documents.querySelectorAll('details[data-chapter][open]')].map(entry=>entry.dataset.chapter));
   if (openId) open.add(openId);
+  const chapters = new Map();
+  for (const room of found) {
+    const chapter = Math.floor(rooms.indexOf(room)/10)+1;
+    if (!chapters.has(chapter)) chapters.set(chapter,[]);
+    chapters.get(chapter).push(room);
+  }
+  const firstRender = !documents.childElementCount;
+  documents.replaceChildren(...[...chapters].map(([chapter,entries],index)=>{
+    const group = document.createElement('details');
+    group.className = 'case-chapter';
+    group.dataset.chapter = chapter;
+    group.open = (firstRender && index===0) || openChapters.has(String(chapter)) ||
+      entries.some(room=>room.id===openId);
+    group.append(caseElement('summary',t('Глава {0} · Комнаты {1}–{2}',chapter,chapter*10-9,chapter*10)),
+      ...entries.map(room=>caseDocument(room,Investigation.document(room.id),open.has(room.id))));
+    return group;
+  }));
+}
+function renderCaseFile(openId) {
+  const available = new Set(Investigation.entries);
+  const progress = Campaign.snapshot();
+  const found = rooms.filter(room=>available.has(room.id) && Investigation.has(room.id));
+  const ready = Investigation.ready(progress);
+  const solved = Investigation.solved();
+  const missing = rooms.filter(room=>available.has(room.id) && !Investigation.has(room.id) && progress.completed.has(room.id));
 
   get('caseBrief').textContent = Investigation.brief();
-  get('caseCount').textContent = t('Улики {0} / {1}',found.length,Investigation.entries.length);
+  get('caseCount').textContent = t('Улики {0} / {1}',found.length,Investigation.goal);
+  get('caseRelease').hidden = available.size===Investigation.goal;
+  get('caseRelease').textContent = t('В этой версии доступны материалы из {0} комнат.',available.size);
   get('caseEmpty').hidden = found.length > 0;
-  documents.replaceChildren(...found.map(id => {
-    const evidence = Investigation.document(id);
-    const entry = document.createElement('details');
-    entry.className = 'case-evidence-entry';
-    entry.dataset.evidence = id;
-    entry.dataset.art = evidence.art;
-    entry.open = open.has(id);
-    const head = caseElement('summary',evidence.title);
-    head.append(caseElement('small',t(rooms.find(room=>room.id===id).title)));
-    const sheet = document.createElement('article');
-    sheet.className = 'case-document';
-    sheet.append(caseElement('p',evidence.date));
-    if (evidence.art === 'film') {
-      const print = document.createElement('canvas');
-      print.width = 480;
-      print.height = 232;
-      print.className = 'case-print';
-      print.setAttribute('aria-hidden','true');
-      Investigation.artwork(id,print.getContext('2d'),print.width,print.height);
-      sheet.append(print);
-    }
-    sheet.append(caseElement('p',evidence.body));
-    entry.append(head,sheet);
-    return entry;
+  renderCaseDocuments(found,openId);
+
+  get('caseMissing').hidden = !missing.length;
+  get('caseMissingRooms').replaceChildren(...missing.map(room=>{
+    const row = document.createElement('li');
+    const link = caseElement('a',t('Комната {0} · {1}',rooms.indexOf(room)+1,t(room.title)));
+    link.href = '#rooms/'+room.id;
+    row.append(link);
+    return row;
   }));
 
   get('caseTheory').hidden = solved;
   get('caseEnding').hidden = !solved;
   get('caseEpilogue').textContent = solved ? Investigation.ending() : '';
   get('casePending').hidden = ready;
-  get('casePending').textContent = t('Для заключения нужны все семь улик.');
+  get('casePending').textContent = t('Пройди комнату {0} и собери все материалы дела.',Investigation.goal);
   const form = get('caseForm');
   form.hidden = !ready || solved;
   if (form.hidden) return;
   const previous = new FormData(form);
-  const sources = found.map(id=>[id,Investigation.document(id).title]);
-  get('caseQuestions').replaceChildren(...Investigation.questions.map(({label,choices},index)=>{
+  const sources = found.map(room=>[room.id,Investigation.document(room.id).title]);
+  const questions = Investigation.questions();
+  get('caseQuestions').replaceChildren(...questions.map(({label,choices},index)=>{
     const question = document.createElement('fieldset');
-    question.append(caseElement('legend',t(label)),
-      caseSelect('answer'+index,t('Версия'),t('Выбери ответ'),choices.map((choice,value)=>[value,t(choice)])),
+    question.append(caseElement('legend',label),
+      caseSelect('answer'+index,t('Версия'),t('Выбери ответ'),choices.map((choice,value)=>[value,choice])),
       caseSelect('source'+index,t('Подтверждение'),t('Выбери улику'),sources));
     return question;
   }));
@@ -148,7 +183,7 @@ function renderCaseFile(openId) {
   form.onsubmit = event => {
     event.preventDefault();
     const data = new FormData(form);
-    const answers = Investigation.questions.map((_,index)=>({
+    const answers = questions.map((_,index)=>({
       choice:Number(data.get('answer'+index)),source:data.get('source'+index),
     }));
     if (!Investigation.complete(answers)) {

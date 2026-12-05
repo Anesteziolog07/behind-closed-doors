@@ -956,10 +956,14 @@ byId('restart').onclick = () => showModal('Начать заново?', 'Все 
   action('Начать заново', reset),
 ]);
 const openRooms = () => window.location.assign(roomReturn.href);
+const openCaseFile = (id='') => location.assign(roomReturn.href.split('#')[0]+'#casefile'+(id ? '/'+id : ''));
 function nextRoomAction() {
   if (stageRoom.bonus) return [];
-  const next = Campaign.rooms[Campaign.rooms.indexOf(stageRoom)+1];
-  return next && !next.bonus ? [action('Следующая комната',() => {
+  const next = Campaign.mainRooms[Campaign.mainRooms.indexOf(stageRoom)+1];
+  if (roomId===Investigation.finalRoom && !Investigation.solved()) {
+    return [action('Открыть папку дела',()=>openCaseFile())];
+  }
+  return next ? [action('Следующая комната',() => {
     if (Campaign.unlocked(next,Campaign.snapshot())) location.assign(next.href);
   })] : Campaign.mosaicReady() ? [action('Собрать панно',() => location.assign(roomReturn.href.split('#')[0]+'#mosaic'))] : [];
 }
@@ -1221,8 +1225,7 @@ function placeCaseEvidence(station,parent,position,rotation,width=.36) {
       byId('inventoryStatus').textContent = t('Документ добавлен в материалы дела.');
     }
     const buttons = [action('Продолжить осмотр',()=>modal.close(),true)];
-    if (saved) buttons.unshift(action('Открыть папку дела',()=>
-      location.assign(roomReturn.href.split('#')[0]+'#casefile/'+roomId)));
+    if (saved) buttons.unshift(action('Открыть папку дела',()=>openCaseFile(roomId)));
     showModal(evidence.title,evidence.date+'\n\n'+evidence.body,buttons);
   },()=>paper.visible && !Investigation.has(roomId));
 }

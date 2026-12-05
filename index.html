@@ -47,21 +47,26 @@
         <a class="back" href="#menu">В меню</a>
         <span id="caseCount" class="case-count"></span>
       </header>
-      <h2 id="caseTitle" tabindex="-1">Четвёртый удар</h2>
+      <h2 id="caseTitle" tabindex="-1">Пустой гроб</h2>
       <p class="case-brief" id="caseBrief"></p>
+      <p class="case-release" id="caseRelease"></p>
       <div id="caseEvidence" class="case-evidence"></div>
       <p id="caseEmpty">Найденные в комнатах документы будут появляться здесь.</p>
+      <details id="caseMissing" class="case-theory" hidden>
+        <summary>Пропущенные материалы</summary>
+        <ul id="caseMissingRooms"></ul>
+      </details>
       <details id="caseTheory" class="case-theory">
         <summary>Составить заключение</summary>
         <p id="casePending"></p>
         <form id="caseForm" hidden>
           <div id="caseQuestions"></div>
-          <button type="submit" class="menu-button primary">Передать выводы спасателям</button>
+          <button type="submit" class="menu-button primary">Предъявить обвинение</button>
           <p id="caseFeedback" role="status"></p>
         </form>
       </details>
       <article id="caseEnding" class="case-document" hidden>
-        <h3 tabindex="-1">Ответ спасателей</h3>
+        <h3 tabindex="-1">Развязка</h3>
         <p id="caseEpilogue"></p>
       </article>
     </div>
