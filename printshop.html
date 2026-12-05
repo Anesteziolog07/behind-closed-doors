@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Ручной пресс в доме на берегу канала.">
+<title>Типография у канала — За закрытой дверью</title>
+
+<meta name="theme-color" content="#111e22">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="За дверью">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<link rel="icon" href="assets/icon-192.png" type="image/png">
+
+<style>
+@import "assets/style.css";
+</style>
+</head>
+<body class="printshop" data-room="printshop">
+<main class="game" id="game">
+  <img class="landscape" src="assets/view-printshop.jpg" alt="" aria-hidden="true">
+  <header class="top">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"><i></i></span>
+      <h1>Типография у канала</h1>
+    </div>
+    <nav aria-label="Управление игрой">
+      <a class="utility rooms-link" id="roomMenu" href="./#rooms/printshop">Комнаты</a>
+      <button id="hint" class="utility square hint-toggle" type="button" aria-label="Подсказка" title="Подсказка">?</button>
+      <button id="hintWallet" class="utility hint-wallet" type="button" aria-label="Ключи подсказок">
+        <span class="wallet-key" aria-hidden="true"></span><b id="keyBalance"></b>
+      </button>
+      <button id="restart" class="utility square" type="button" aria-label="Начать заново" title="Начать заново">↺</button>
+    </nav>
+  </header>
+  <div class="stage" id="stage" aria-label="Трёхмерная комната">
+    <canvas id="scene" aria-hidden="true"></canvas>
+    <div id="keyboardTargets" class="keyboard-targets" aria-label="Предметы в комнате"></div>
+    <p id="loading" class="loading" role="status">Собираем комнату…</p>
+    <div id="windowView" class="window-view" aria-hidden="true" hidden>
+      <img alt="" src="assets/view-printshop.jpg">
+      <canvas id="windowWeather"></canvas>
+    </div>
+    <button id="close" class="utility back-inspect" type="button" aria-label="Назад к обзору комнаты" hidden><span aria-hidden="true">‹</span> Назад</button>
+    <p id="inspectionName" class="visually-hidden" aria-live="polite"></p>
+  </div>
+  <footer class="bottom">
+    <section id="inventory" class="inventory" aria-label="Инвентарь" hidden>
+      <div id="items" class="items"></div>
+      <button id="inspectItem" class="utility inventory-inspect" type="button" aria-label="Осмотреть выбранный предмет" title="Осмотреть выбранный предмет" hidden><span aria-hidden="true"></span></button>
+    </section>
+    <p id="inventoryStatus" class="visually-hidden" role="status"></p>
+    <div class="room-controls">
+      <button id="left" class="utility square" aria-label="Повернуть налево" title="Повернуть налево" type="button">↶</button>
+      <strong id="angleLabel" class="visually-hidden" aria-live="polite">Северо-запад</strong>
+      <button id="right" class="utility square" aria-label="Повернуть направо" title="Повернуть направо" type="button">↷</button>
+    </div>
+    <button id="soundToggle" class="utility square sound-toggle" type="button" aria-label="Выключить звук" aria-pressed="true">🔊</button>
+  </footer>
+  <dialog id="modal" class="modal"></dialog>
+</main>
+<script src="assets/three.min.js"></script>
+<script src="assets/GLTFLoader.js"></script>
+<script src="assets/campaign.js"></script>
+<script src="assets/chapters.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

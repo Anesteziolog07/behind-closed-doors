@@ -1,6 +1,7 @@
 const get = id => document.getElementById(id);
-const {rooms} = Campaign;
-const screens = ['splash','home','rooms','options','exit'];
+const rooms = Campaign.rooms.filter(room=>!room.bonus);
+const archive = Campaign.rooms.find(room=>room.bonus);
+const screens = ['splash','home','rooms','options','exit','mosaic'];
 let roomIndex = 0;
 let starting = !location.hash;
 const arrows = {previous:get('prevRoom'),next:get('nextRoom')};
@@ -37,6 +38,7 @@ function picker() {
   arrows.next.disabled = roomIndex === rooms.length-1;
 }
 function refreshHome() {
+  get('mosaicLink').hidden = !Campaign.mosaicReady() && !Campaign.mosaicComplete();
   const resume = Campaign.continueRoom(Campaign.snapshot());
   get('continueGame').disabled = !resume;
   get('continueGame').onclick = () => {
@@ -44,10 +46,39 @@ function refreshHome() {
     if (current) routeToRoom(current);
   };
 }
+let mosaicOrder = Campaign.mosaicDraft();
+let mosaicPick = -1;
+function mosaic() {
+  const complete = Campaign.mosaicComplete();
+  if(complete) mosaicOrder = Array.from({length:9},(_,i)=>i);
+  get('mosaicPieces').replaceChildren(...mosaicOrder.map((tile,position)=>{
+    const piece = document.createElement('button');
+    piece.type='button';
+    piece.disabled=complete || position===0 || position===8;
+    piece.setAttribute('aria-label',t('Фрагмент {0}',position+1));
+    piece.setAttribute('aria-pressed',String(mosaicPick===position));
+    piece.style.backgroundImage='url("'+archive.cover+'")';
+    piece.style.backgroundPosition=tile%3*50+'% '+Math.floor(tile/3)*50+'%';
+    piece.onclick=()=>{
+      if(mosaicPick===-1) mosaicPick=position;
+      else {
+        [mosaicOrder[mosaicPick],mosaicOrder[position]]=[mosaicOrder[position],mosaicOrder[mosaicPick]];
+        mosaicPick=-1;
+        Campaign.completeMosaic(mosaicOrder);
+      }
+      mosaic();
+    };
+    return piece;
+  }));
+  get('mosaicHelp').hidden=complete;
+  get('openArchive').hidden=!complete;
+  get('openArchive').onclick=()=>routeToRoom(archive,Campaign.snapshot().completed.has(archive.id));
+}
 function route(focus = true) {
   if (starting) return;
   const [name,id] = location.hash.slice(1).split('/');
-  const screen = ['rooms','options','exit'].includes(name) ? name : 'home';
+  const screen = name==='mosaic' && (Campaign.mosaicReady() || Campaign.mosaicComplete()) ? 'mosaic' :
+    ['rooms','options','exit'].includes(name) ? name : 'home';
   for (const id of screens) get(id).hidden = id !== screen;
   if (screen === 'rooms') {
     roomIndex = Math.max(0,rooms.findIndex(room => room.id === id));
@@ -56,6 +87,8 @@ function route(focus = true) {
     refreshHome();
   } else if (screen === 'options') {
     get('soundSetting').checked = Campaign.soundEnabled();
+  } else if (screen === 'mosaic') {
+    mosaic();
   }
   if (focus) get(screen).querySelector('h1,h2')?.focus({preventScroll:true});
 }

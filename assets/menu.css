@@ -84,3 +84,8 @@ button:disabled,.menu-button.primary:disabled{background:#20343b;color:#a6b0ac;b
   .arrow{width:36px;height:44px}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.mosaic-sheet{max-width:400px}
+.mosaic-pieces{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));height:min(56vh,395px);gap:3px}
+.mosaic-pieces button{min-width:0;background-size:300% 300%;border:1px solid #7d978c;border-radius:4px;cursor:pointer}
+.mosaic-pieces button[aria-pressed=true]{outline:3px solid #ffe2a1;z-index:1}
+.mosaic-pieces button:disabled{opacity:1;cursor:default}

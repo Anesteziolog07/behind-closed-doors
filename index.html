@@ -35,8 +35,18 @@
         <a id="newGame" class="menu-button primary" href="#rooms">Новая игра</a>
         <button id="continueGame" class="menu-button" type="button">Продолжить</button>
         <a class="menu-button" href="#options">Настройки</a>
+        <a id="mosaicLink" class="menu-button" href="#mosaic" hidden>Тайное панно</a>
         <a class="menu-button" href="#exit">Выход</a>
       </nav>
+    </div>
+  </section>
+  <section id="mosaic" class="screen" aria-labelledby="mosaicTitle" hidden>
+    <div class="sheet mosaic-sheet">
+      <a class="back" href="#menu">В меню</a>
+      <h2 id="mosaicTitle" tabindex="-1">Тайное панно</h2>
+      <p id="mosaicHelp">Выбери два фрагмента, чтобы поменять их местами.</p>
+      <div id="mosaicPieces" class="mosaic-pieces" aria-label="Фрагменты панно"></div>
+      <button id="openArchive" class="menu-button primary" type="button" hidden>Открыть архив</button>
     </div>
   </section>
   <section id="rooms" class="screen room-picker" aria-labelledby="pickerTitle" hidden>

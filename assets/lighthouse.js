@@ -538,6 +538,7 @@ function prepareStormDetails() {
   scroll.position.set(-1.78,.698,2.03);
   scroll.rotation.x = Math.PI/2;
   groups.caseLid.add(scroll);
+  hidePaintingFragment('case',groups.caseLid,[-2.25,.693,2.1],'down',()=>game.chest);
   for (const [i,z] of [-1.09,-.72,-.35].entries()) {
     detailBox(groups.exit,[.07,.27,.25],enamel,[2.813,1.60,z]);
     doorLatches.push(detailBox(groups.exit,[.09,.075,.19],brass,[2.757,1.52,z]));
@@ -778,8 +779,6 @@ const save = () => {
 };
 let selected = '';
 let inspected = '';
-let orbitLearned = false;
-let visitStarted = Object.keys(newGame()).some(k => typeof game[k] === 'boolean' && game[k]);
 
 function held(item) {
   return game[item + 'Found'] && !game[inventory[item][2]];
@@ -888,15 +887,12 @@ function inspect(id) {
   inspected = id;
   byId('inspectItem').hidden = !selected || id === 'held';
   needsShadow = true;
-  visitStarted = true;
   byId('close').hidden = false;
-  byId('orbitHelp').hidden = orbitLearned || !canRotateInspection(id);
   byId('left').disabled = byId('right').disabled = true;
   const name = id === 'held' ? inventory[selected][0] : stations[id][0];
   const clue = inspectionClues[id]?.();
   byId('inspectionName').textContent = [t(name),t(clue),t('Перетяни или нажми стрелку, чтобы повернуть.')].filter(Boolean).join(' ');
   stage.classList.add('inspecting');
-  byId('intro').hidden = true;
 }
 function closeInspect(restoreFocus = false) {
   if (closeWindowView()) {
@@ -909,7 +905,6 @@ function closeInspect(restoreFocus = false) {
   resetInspectionOrbit();
   needsShadow = true;
   byId('close').hidden = true;
-  byId('orbitHelp').hidden = true;
   byId('inspectItem').hidden = !selected;
   byId('left').disabled = byId('right').disabled = false;
   byId('inspectionName').textContent = '';
@@ -949,9 +944,7 @@ function reset() {
   if (modal.open) modal.close();
   game = newGame();
   selected = '';
-  visitStarted = false;
   byId('inventoryStatus').textContent = '';
-  byId('intro').hidden = false;
   closeInspect();
   targetAngle = angle = windowState.angle = firstAngle;
   byId('angleLabel').textContent = t(views[0]);
@@ -963,10 +956,11 @@ byId('restart').onclick = () => showModal('Начать заново?', 'Все 
 ]);
 const openRooms = () => window.location.assign(roomReturn.href);
 function nextRoomAction() {
+  if (stageRoom.bonus) return [];
   const next = Campaign.rooms[Campaign.rooms.indexOf(stageRoom)+1];
-  return next ? [action('Следующая комната',() => {
+  return next && !next.bonus ? [action('Следующая комната',() => {
     if (Campaign.unlocked(next,Campaign.snapshot())) location.assign(next.href);
-  })] : [];
+  })] : Campaign.mosaicReady() ? [action('Собрать панно',() => location.assign(roomReturn.href.split('#')[0]+'#mosaic'))] : [];
 }
 function renderKeyBalance() {
   const {balance} = HintKeys.snapshot();
@@ -1046,8 +1040,6 @@ const canRotateInspection = id => Boolean(id && !fixedInspections.includes(id) &
 function openWindowView() {
   windowView.dataset.weather = windowWeather;
   windowView.hidden = false;
-  byId('orbitHelp').hidden = true;
-  byId('intro').hidden = true;
   needsShadow = true;
   paintWindowWeather(performance.now());
 }
@@ -1156,6 +1148,31 @@ function detailMesh(parent,shape,material,position) {
 function detailBox(parent,size,material,position) {
   return detailMesh(parent,new THREE.BoxGeometry(...size),material,position);
 }
+function hidePaintingFragment(station,parent,position,facing='down',available=()=>true) {
+  const tile = detailBox(parent,[.101,.022,.085],roomMaterial(0xb28152,.3,.43),position);
+  const mark = canvasTexture(100,84,(ctx,w,h)=>{
+    ctx.fillStyle='#efe1b7';ctx.fillRect(0,0,w,h);
+    ctx.fillStyle='#477872';ctx.beginPath();ctx.moveTo(6,66);ctx.lineTo(45,28);
+    ctx.lineTo(62,50);ctx.lineTo(89,22);ctx.lineTo(94,71);ctx.closePath();ctx.fill();
+    ctx.strokeStyle='#916537';ctx.strokeRect(4,4,w-8,h-8);
+  }).texture;
+  const tileFace = new THREE.Mesh(new THREE.PlaneGeometry(.097,.081),new THREE.MeshBasicMaterial({map:mark}));
+  tileFace.rotation.x = Math.PI/2;
+  tileFace.position.y = -.012;
+  tile.add(tileFace);
+  if(facing==='back') tile.rotation.x = Math.PI/2;
+  tile.visible = !Campaign.hasFragment(roomId);
+  bindControl(tile,station,'Взять фрагмент панно',()=>{
+    Campaign.collectFragment(roomId);
+    if (Campaign.hasFragment(roomId)) {
+      tile.visible = false;
+      playEffect('bell');
+      byId('inventoryStatus').textContent = t('Найден фрагмент панно');
+      needsShadow = true;
+    }
+  },()=>tile.visible && available());
+  return tile;
+}
 function lowOval(parent,position,size,material) {
   const mesh = detailMesh(parent,new THREE.SphereGeometry(1,18,12),material,position);
   mesh.scale.set(...size);
@@ -1251,10 +1268,6 @@ function resetInspectionOrbit() {
 }
 function rotateInspection(yaw,pitch) {
   if (!canRotateInspection(inspected) || windowIsOpen()) return;
-  if (!orbitLearned) {
-    orbitLearned = true;
-    byId('orbitHelp').hidden = true;
-  }
   inspectionOrbit.yaw = yaw;
   inspectionOrbit.pitch = THREE.MathUtils.clamp(pitch,-1.52,1.52);
   orbitingObject = true;
@@ -1401,7 +1414,7 @@ const controlBounds = new THREE.Box3();
 function positionKeyboardTargets() {
   for (const [id, info] of Object.entries(stations)) {
     const button = keyboardTargets[id];
-    button.hidden = !canEnterStation(id) || Boolean(exitFlight || windowIsOpen() ||
+    button.hidden = !canEnterStation(id) || !info[3].some(name=>groups[name].visible) || Boolean(exitFlight || windowIsOpen() ||
       (info[2] && !wallVisible(info[2], angle)));
     if (!button.hidden) {
       point.copy(focusPositions[id]);
@@ -1666,7 +1679,8 @@ const windowState = {angle,pitch:Math.atan2(8.5,11.5)};
 async function setup() {
   Locale.apply(document.body);
   document.title = t(stageRoom.title)+' — '+t('За закрытой дверью');
-  document.querySelector('meta[name=description]').content = t(byId('intro').querySelector('p').textContent);
+  const description = document.querySelector('meta[name=description]');
+  description.content = t(description.content);
   renderKeyBalance();
   if (!levelAllowed) {
     location.replace(roomReturn.href);
@@ -1685,9 +1699,9 @@ async function setup() {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate = false;
-  const ambient = new THREE.HemisphereLight(lighting.sky,lighting.ground,1.32);
+  const ambient = new THREE.HemisphereLight(lighting.sky,lighting.ground,lighting.ambient ?? 1.32);
   scene.add(ambient);
-  const keyLight = new THREE.DirectionalLight(lighting.sun,1.76);
+  const keyLight = new THREE.DirectionalLight(lighting.sun,lighting.keyPower ?? 1.76);
   keyLight.position.set(0,7,-3);
   keyLight.castShadow = true;
   keyLight.shadow.mapSize.set(1024,1024);
@@ -1697,7 +1711,7 @@ async function setup() {
   keyLight.shadow.normalBias = .025;
   keyLight.shadow.bias = -.0003;
   scene.add(keyLight);
-  const fill = new THREE.DirectionalLight(lighting.fill,.84);
+  const fill = new THREE.DirectionalLight(lighting.fill,lighting.fillPower ?? .84);
   fill.position.set(-5,3,5);
   scene.add(fill);
   roomLights = {ambient,key:keyLight,fill};
@@ -1710,7 +1724,9 @@ async function setup() {
   fit();
   try {
     let model;
-    if (MODEL_URL) {
+    if (!MODEL && !MODEL_URL) {
+      room = new THREE.Group();
+    } else if (MODEL_URL) {
       const response = await fetch(MODEL_URL);
       if (!response.ok) throw new Error('HTTP '+response.status+' loading model');
       model = await response.arrayBuffer();
@@ -1722,9 +1738,11 @@ async function setup() {
       for (let i=0;i<raw.length;i++) bytes[i] = raw.charCodeAt(i);
       model = bytes.buffer;
     }
-    const loader = new THREE.GLTFLoader();
-    const data = await new Promise((resolve,reject) => loader.parse(model,'',resolve,reject));
-    room = data.scene;
+    if (model) {
+      const loader = new THREE.GLTFLoader();
+      const data = await new Promise((resolve,reject) => loader.parse(model,'',resolve,reject));
+      room = data.scene;
+    }
     scene.add(room);
     for (const child of room.children) groups[child.name] = child;
     room.add(inventoryDisplay);
@@ -1752,7 +1770,6 @@ async function setup() {
       try { history.replaceState(null,'',location.pathname+location.hash); } catch {}
     }
     byId('loading').hidden = true;
-    byId('intro').hidden = visitStarted;
     animate();
   } catch (error) {
     console.error(error);
