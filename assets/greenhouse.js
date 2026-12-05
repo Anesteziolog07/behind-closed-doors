@@ -1021,7 +1021,6 @@ window.addEventListener('storage',event => {
   if (event.key === HintKeys.key || event.key === null) renderKeyBalance();
 });
 
-
 const windowView = byId('windowView');
 const weatherCanvas = byId('windowWeather');
 const weatherContext = weatherCanvas.getContext('2d');
