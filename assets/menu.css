@@ -89,3 +89,30 @@ button:disabled,.menu-button.primary:disabled{background:#20343b;color:#a6b0ac;b
 .mosaic-pieces button{min-width:0;background-size:300% 300%;border:1px solid #7d978c;border-radius:4px;cursor:pointer}
 .mosaic-pieces button[aria-pressed=true]{outline:3px solid #ffe2a1;z-index:1}
 .mosaic-pieces button:disabled{opacity:1;cursor:default}
+.case-sheet{width:min(100%,660px);gap:20px;padding:clamp(16px,4vw,32px)}
+.case-header{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.case-count{color:#ebc995;font-size:.86rem;font-variant-numeric:tabular-nums}
+.case-brief,#caseEmpty,#casePending{color:var(--muted)}
+.case-evidence{display:grid;gap:8px}
+.case-evidence:empty{display:none}
+.case-evidence-entry,.case-theory{min-width:0;border:1px solid #6e8e87;border-radius:8px;background:#1f3639}
+.case-sheet h2,.case-header{overflow-wrap:anywhere}
+.case-sheet summary{scroll-margin-block-start:18px;cursor:pointer;min-height:44px;padding:11px 14px;font-weight:650;overflow-wrap:anywhere}
+.case-sheet summary:focus-visible,.case-sheet select:focus-visible{outline:2px solid #ffe1a3;outline-offset:3px}
+.case-sheet summary::marker{color:#eac48d}
+.case-sheet summary small{display:block;color:#bbc9c1;font-size:.8rem;margin-left:17px;font-weight:400}
+.case-document{margin:0 6px 6px;padding:clamp(12px,4vw,22px);border:1px solid #be9e72;border-radius:5px;background:#ebdbba;color:#342b25}
+.case-document p{white-space:pre-line;font:1.04rem/1.53 var(--serif);overflow-wrap:anywhere}
+.case-evidence-entry[data-art=film] .case-document{background:#e2ded1;border-color:#aaa89f}
+.case-document p+p{margin-top:9px}
+.case-evidence-entry .case-document p:first-child{font:.77rem/1.4 var(--body);color:#5f4b39}
+#caseEnding{margin:0}
+#caseEnding h3{margin:0 0 10px;font:1.6rem/1.1 var(--serif)}
+#casePending,#caseForm{margin:0 13px 13px}
+#caseQuestions{display:grid;gap:9px;margin-bottom:12px}
+#caseQuestions fieldset{margin:0;min-width:0;display:grid;gap:8px;padding:9px 10px 11px;border:1px solid #67827d;border-radius:6px}
+#caseQuestions legend{padding:0 5px;color:#f2d3a4;font-weight:650}
+#caseQuestions label{font-size:.82rem;color:#d4dfd6}
+#caseQuestions select{display:block;width:100%;margin-top:3px;min-height:44px;padding:6px 8px;border:1px solid #829b94;border-radius:5px;background:#172b32;color:var(--ink);font:1rem var(--body)}
+#caseFeedback:not(:empty){margin-top:10px;color:#ffdaa6}
+.case-print{display:block;width:min(100%,480px);height:auto;margin:10px auto 13px;border-radius:3px}

@@ -580,6 +580,7 @@ function paintFlow() {
   texture.needsUpdate = true;
 }
 function prepareGreenhouseDetails() {
+  placeCaseEvidence('bench',groups.bench,[1.06,1.08,-1.68],[-Math.PI/2,0,.12],.41);
   const wood = roomMaterial(0x9d6944);
   const gold = roomMaterial(0xb59058,.46,.39);
   const teal = roomMaterial(0x345952,.20);
@@ -1185,6 +1186,32 @@ function wovenMat(parent,position,size,colors) {
     new THREE.MeshStandardMaterial({map:cloth,roughness:1}),[x,y,z]);
   rug.rotation.x = -Math.PI/2;
   rug.castShadow = false;
+}
+
+function placeCaseEvidence(station,parent,position,rotation,width=.36) {
+  const evidence = Investigation.document(roomId);
+  if (!evidence || Investigation.has(roomId)) return;
+  const height = width*(evidence.art==='receipt' ? .53 : .64);
+  const paper = detailBox(parent,[width,height,.008],roomMaterial(0xd4c19b),position);
+  paper.rotation.set(...rotation);
+  const art = canvasTexture(480,232,(ctx,w,h)=>Investigation.artwork(roomId,ctx,w,h));
+  const print = new THREE.Mesh(new THREE.PlaneGeometry(width-.005,height-.005),
+    new THREE.MeshBasicMaterial({map:art.texture}));
+  print.position.z = .0045;
+  paper.add(print);
+  bindControl(paper,station,'Осмотреть документ',()=>{
+    const saved = Investigation.add(roomId);
+    if (saved) {
+      paper.visible = false;
+      playEffect('bell');
+      needsShadow = true;
+      byId('inventoryStatus').textContent = t('Документ добавлен в материалы дела.');
+    }
+    const buttons = [action('Продолжить осмотр',()=>modal.close(),true)];
+    if (saved) buttons.unshift(action('Открыть папку дела',()=>
+      location.assign(roomReturn.href.split('#')[0]+'#casefile/'+roomId)));
+    showModal(evidence.title,evidence.date+'\n\n'+evidence.body,buttons);
+  },()=>paper.visible && !Investigation.has(roomId));
 }
 
 const firstAngle = Math.PI/4;

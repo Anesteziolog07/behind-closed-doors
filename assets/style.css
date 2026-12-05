@@ -54,7 +54,7 @@ nav{flex:none}
 .action.secondary{background:#1c3336;border-color:#577674;color:var(--ink)}
 .action.secondary:hover{background:#2e494a}
 .actions{display:grid;gap:8px}
-.modal{max-width:min(440px,calc(100% - 30px));padding:24px;overflow:hidden}
+.modal{max-width:min(440px,calc(100% - 30px));padding:24px;overflow:auto}
 .modal::backdrop{background:#081317ae}
 .modal h2{margin:8px 0 12px}
 .modal p{margin-bottom:15px;color:#d7e1da;white-space:pre-line}

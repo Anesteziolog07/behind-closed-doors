@@ -1,7 +1,7 @@
 const get = id => document.getElementById(id);
 const rooms = Campaign.rooms.filter(room=>!room.bonus);
 const archive = Campaign.rooms.find(room=>room.bonus);
-const screens = ['splash','home','rooms','options','exit','mosaic'];
+const screens = ['splash','home','rooms','options','exit','mosaic','casefile'];
 let roomIndex = 0;
 let starting = !location.hash;
 const arrows = {previous:get('prevRoom'),next:get('nextRoom')};
@@ -74,11 +74,96 @@ function mosaic() {
   get('openArchive').hidden=!complete;
   get('openArchive').onclick=()=>routeToRoom(archive,Campaign.snapshot().completed.has(archive.id));
 }
+function caseElement(tag, value) {
+  const element = document.createElement(tag);
+  element.textContent = value;
+  return element;
+}
+function caseSelect(id,label,placeholder,items) {
+  const field = caseElement('label',label);
+  const select = document.createElement('select');
+  select.name = id;
+  select.required = true;
+  select.add(new Option(placeholder,''));
+  for (const [value,name] of items) select.add(new Option(name,value));
+  field.append(select);
+  return field;
+}
+function renderCaseFile(openId) {
+  const found = Investigation.entries.filter(id => Investigation.has(id));
+  const ready = found.length === Investigation.entries.length;
+  const solved = Investigation.solved();
+  const documents = get('caseEvidence');
+  const open = new Set([...documents.querySelectorAll('details[open]')].map(entry=>entry.dataset.evidence));
+  if (openId) open.add(openId);
+
+  get('caseBrief').textContent = Investigation.brief();
+  get('caseCount').textContent = t('Улики {0} / {1}',found.length,Investigation.entries.length);
+  get('caseEmpty').hidden = found.length > 0;
+  documents.replaceChildren(...found.map(id => {
+    const evidence = Investigation.document(id);
+    const entry = document.createElement('details');
+    entry.className = 'case-evidence-entry';
+    entry.dataset.evidence = id;
+    entry.dataset.art = evidence.art;
+    entry.open = open.has(id);
+    const head = caseElement('summary',evidence.title);
+    head.append(caseElement('small',t(rooms.find(room=>room.id===id).title)));
+    const sheet = document.createElement('article');
+    sheet.className = 'case-document';
+    sheet.append(caseElement('p',evidence.date));
+    if (evidence.art === 'film') {
+      const print = document.createElement('canvas');
+      print.width = 480;
+      print.height = 232;
+      print.className = 'case-print';
+      print.setAttribute('aria-hidden','true');
+      Investigation.artwork(id,print.getContext('2d'),print.width,print.height);
+      sheet.append(print);
+    }
+    sheet.append(caseElement('p',evidence.body));
+    entry.append(head,sheet);
+    return entry;
+  }));
+
+  get('caseTheory').hidden = solved;
+  get('caseEnding').hidden = !solved;
+  get('caseEpilogue').textContent = solved ? Investigation.ending() : '';
+  get('casePending').hidden = ready;
+  get('casePending').textContent = t('Для заключения нужны все семь улик.');
+  const form = get('caseForm');
+  form.hidden = !ready || solved;
+  if (form.hidden) return;
+  const previous = new FormData(form);
+  const sources = found.map(id=>[id,Investigation.document(id).title]);
+  get('caseQuestions').replaceChildren(...Investigation.questions.map(({label,choices},index)=>{
+    const question = document.createElement('fieldset');
+    question.append(caseElement('legend',t(label)),
+      caseSelect('answer'+index,t('Версия'),t('Выбери ответ'),choices.map((choice,value)=>[value,t(choice)])),
+      caseSelect('source'+index,t('Подтверждение'),t('Выбери улику'),sources));
+    return question;
+  }));
+  for (const [name,value] of previous) if (form.elements.namedItem(name)) form.elements.namedItem(name).value = value;
+  get('caseFeedback').textContent = '';
+  form.onsubmit = event => {
+    event.preventDefault();
+    const data = new FormData(form);
+    const answers = Investigation.questions.map((_,index)=>({
+      choice:Number(data.get('answer'+index)),source:data.get('source'+index),
+    }));
+    if (!Investigation.complete(answers)) {
+      get('caseFeedback').textContent = t('Часть версии расходится с уликами. Проверь ответы и подтверждения.');
+      return;
+    }
+    renderCaseFile();
+    get('caseEnding').querySelector('h3').focus();
+  };
+}
 function route(focus = true) {
   if (starting) return;
   const [name,id] = location.hash.slice(1).split('/');
   const screen = name==='mosaic' && (Campaign.mosaicReady() || Campaign.mosaicComplete()) ? 'mosaic' :
-    ['rooms','options','exit'].includes(name) ? name : 'home';
+    ['rooms','options','exit','casefile'].includes(name) ? name : 'home';
   for (const id of screens) get(id).hidden = id !== screen;
   if (screen === 'rooms') {
     roomIndex = Math.max(0,rooms.findIndex(room => room.id === id));
@@ -87,10 +172,21 @@ function route(focus = true) {
     refreshHome();
   } else if (screen === 'options') {
     get('soundSetting').checked = Campaign.soundEnabled();
+  } else if (screen === 'casefile') {
+    renderCaseFile(id);
   } else if (screen === 'mosaic') {
     mosaic();
   }
-  if (focus) get(screen).querySelector('h1,h2')?.focus({preventScroll:true});
+  if (!focus) return;
+  if (screen === 'casefile' && Investigation.entries.includes(id)) {
+    const summary = get('caseEvidence').querySelector('[data-evidence="'+id+'"] summary');
+    if (summary) {
+      summary.scrollIntoView({block:'start'});
+      summary.focus({preventScroll:true});
+      return;
+    }
+  }
+  get(screen).querySelector('h1,h2')?.focus({preventScroll:true});
 }
 function turnRoom(step) {
   const index = roomIndex+step;

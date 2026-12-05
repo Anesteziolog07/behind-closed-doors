@@ -13,6 +13,35 @@ const Locale = (() => {
 За закрытой дверью|Behind Closed Doors|Tras puertas cerradas|Derrière les portes closes|Hinter verschlossenen Türen
 За закрытой дверью — 3D-квест о Северной бухте.|Behind Closed Doors — a 3D escape game set in North Bay.|Tras puertas cerradas: un juego de escape en 3D en la Bahía del Norte.|Derrière les portes closes, un jeu d’évasion 3D dans la Baie du Nord.|Hinter verschlossenen Türen – ein 3D-Escape-Spiel in der Nordbucht.
 Загрузка игры|Loading the game|Cargando el juego|Chargement du jeu|Spiel wird geladen
+Материалы дела|Case file|Expediente|Dossier|Fallakte
+Пропавший журнал|The Missing Journal|El diario desaparecido|Le journal disparu|Das verschwundene Journal
+Улики {0} / {1}|Evidence {0} / {1}|Pruebas {0} / {1}|Indices {0} / {1}|Belege {0} / {1}
+Найденные в комнатах документы будут появляться здесь.|Documents you find in the rooms will appear here.|Aquí aparecerán los documentos que encuentres en las salas.|Les documents trouvés dans les pièces apparaîtront ici.|Hier erscheinen die in den Räumen gefundenen Dokumente.
+Осмотреть документ|Examine document|Examinar documento|Examiner le document|Dokument ansehen
+Документ добавлен в материалы дела.|Document filed as evidence.|Documento añadido al expediente.|Document ajouté au dossier.|Dokument zur Fallakte hinzugefügt.
+Продолжить осмотр|Keep looking|Seguir explorando|Poursuivre la visite|Weiter umsehen
+Открыть папку дела|Open case file|Abrir expediente|Ouvrir le dossier|Fallakte öffnen
+Составить заключение|Draw a conclusion|Formular una conclusión|Établir une conclusion|Schlussfolgerung ziehen
+Для заключения нужны все семь улик.|Collect all seven pieces of evidence to draw a conclusion.|Reúne las siete pruebas para formular una conclusión.|Réunis les sept pièces pour établir une conclusion.|Sammle für dein Fazit alle sieben Belege.
+Проверить версию|Check your theory|Comprobar la hipótesis|Vérifier l’hypothèse|Vermutung prüfen
+Дело закрыто|Case closed|Caso cerrado|Affaire classée|Fall abgeschlossen
+Кто забрал журнал?|Who took the journal?|¿Quién se llevó el diario?|Qui a pris le journal ?|Wer nahm das Journal?
+Как его вывезли?|How was it smuggled out?|¿Cómo lo sacaron?|Comment a-t-il été transporté ?|Wie wurde es weggebracht?
+Зачем его забрали?|Why was it taken?|¿Por qué lo robaron?|Pourquoi a-t-il été volé ?|Warum wurde es gestohlen?
+Илья Нестеров|Ilya Nesterov|Ilya Nesterov|Ilia Nesterov|Ilja Nesterow
+Матвей Горин|Matvey Gorin|Matvey Gorin|Matveï Gorin|Matwei Gorin
+Смотритель маяка|The lighthouse keeper|El farero|Le gardien du phare|Der Leuchtturmwärter
+В чайном термосе|In a tea flask|En un termo de té|Dans un thermos de thé|In einer Thermoskanne
+В ящике с крепежом|In a box of bolts|En una caja de pernos|Dans une caisse de boulons|In einer Schraubenkiste
+За задней стенкой рамы|Behind a picture frame’s backing|Tras el fondo de un marco|Derrière le fond d’un cadre|Hinter der Rückwand eines Rahmens
+Скрыть подмену крепежа|To cover up the bolt substitution|Para ocultar el cambio de pernos|Pour cacher la substitution des boulons|Um den Austausch der Bolzen zu vertuschen
+Перепродать старый журнал|To resell an old journal|Para revender el diario|Pour revendre le vieux journal|Um das alte Journal weiterzuverkaufen
+Спрятать маршрут катера|To hide the ferry route|Para ocultar la ruta del ferri|Pour dissimuler l’itinéraire du ferry|Um die Fährroute zu verheimlichen
+Версия|Theory|Hipótesis|Hypothèse|Vermutung
+Выбери ответ|Choose an answer|Elige una respuesta|Choisis une réponse|Antwort wählen
+Подтверждение|Supporting evidence|Prueba de apoyo|Pièce à l’appui|Beleg zur Vermutung
+Выбери улику|Choose a piece of evidence|Elige una prueba|Choisis un indice|Beleg wählen
+Часть версии расходится с уликами. Проверь ответы и подтверждения.|Part of your theory conflicts with the evidence. Recheck your answers and sources.|Parte de tu hipótesis contradice las pruebas. Comprueba las respuestas y sus fuentes.|Une partie de ton hypothèse contredit les indices. Revérifie les réponses et leurs sources.|Ein Teil deiner Vermutung widerspricht den Belegen. Überprüfe Antworten und Quellen.
 Главное меню|Main menu|Menú principal|Menu principal|Hauptmenü
 Новая игра|New game|Nueva partida|Nouvelle partie|Neues Spiel
 Продолжить|Continue|Continuar|Continuer|Fortsetzen
@@ -535,4 +564,334 @@ const HintKeys = (() => {
     });
   }
   return {key,packs,snapshot,reveal,reward,claimTestPack};
+})();
+
+const Investigation = (() => {
+  const languageIndex = {ru:0,en:1,es:2,fr:3,de:4};
+  const localized = row => row.split('|')[languageIndex[Locale.current()]];
+  const evidence = {
+    lighthouse:{
+      art:'letter',
+      title:'Лист 47|Page 47|Página 47|Page 47|Blatt 47',
+      date:'18 ноября · 21:10|18 November · 21:10|18 de noviembre · 21:10|18 novembre · 21 h 10|18. November · 21:10',
+      body:`18 ноября. Опора № 3. После второго удара волны я снова спустился под настил. Мел, которым обвёл трещину утром, ушёл под воду, а трещина теперь выше мелового следа. Болт вынул рукой. На нём даже нет клейма.
+
+В журнал я вклеил разворот с номерами опор и настоящими размерами болтов. Утром отнесу его инспектору. Дочь уже положила билет на катер рядом с чашкой. Надо ей сказать, чтобы не ехала.
+
+На обороте, другим карандашом: «22:24. Журнал исчез. В шкафу ни одной щепки. Этот лист я вынул, когда пошёл звонить».|
+18 November. Pier support No. 3. After the second big wave I went underneath again. The chalk line I drew around the crack this morning was underwater. The crack now runs above it. I pulled a bolt out by hand. It has no maker’s mark.
+
+The journal lists every support and the actual bolt sizes. I’ll take it to the inspector in the morning. My daughter has already left her ferry ticket next to her cup. I have to tell her not to go.
+
+On the back, in finer pencil: “22:24. Journal gone. The cabinet hasn’t been forced. I took this page when I went to make the call.”|
+18 de noviembre. Pilar 3. Tras la segunda ola bajé de nuevo. La marca de tiza está bajo el agua y la grieta ya la ha sobrepasado. Saqué un perno con la mano. No lleva marca.
+
+El diario tiene la lista de pilares y las medidas reales. Mañana se lo llevaré al inspector. Mi hija dejó su billete junto a la taza. Tengo que decirle que no tome el ferri.
+
+Al dorso, con otro lápiz: «22:24. Ha desaparecido el diario. El armario está intacto. Arranqué esta hoja cuando salí a llamar».|
+18 novembre. Pilier n° 3. Après la deuxième vague, je suis redescendu. Le trait de craie est sous l’eau et la fissure le dépasse. J’ai retiré un boulon à la main. Aucun marquage.
+
+Le journal indique les piliers et les dimensions réelles des boulons. Je l’apporterai à l’inspecteur demain. Ma fille a posé son billet près de sa tasse. Il faut que je lui dise de ne pas prendre le ferry.
+
+Au dos, d’un autre crayon : « 22 h 24. Le journal a disparu. L’armoire est intacte. J’ai pris cette page en allant téléphoner. »|
+18. November. Pfeiler Nr. 3. Nach der zweiten Welle bin ich wieder hinunter. Die Kreidelinie liegt unter Wasser, der Riss reicht darüber hinaus. Einen Bolzen zog ich mit der Hand heraus. Keine Kennzeichnung.
+
+Im Journal stehen die Pfeilernummern und die tatsächlichen Bolzenmaße. Morgen bringe ich es zum Prüfer. Meine Tochter hat ihre Fährkarte neben die Tasse gelegt. Ich muss ihr sagen, dass sie nicht fahren soll.
+
+Rückseite, mit anderem Stift: „22:24. Journal weg. Der Schrank ist unversehrt. Dieses Blatt nahm ich mit zum Telefon.“`,
+    },
+    greenhouse:{
+      art:'news',
+      title:'Вырезка из «Вестей бухты»|Clipping from the Bay Gazette|Recorte de La Gaceta de la Bahía|Coupure de La Gazette de la baie|Ausschnitt aus dem Buchtenboten',
+      date:'19 ноября · утренний выпуск|19 November · morning edition|19 de noviembre · edición matinal|19 novembre · édition du matin|19. November · Morgenausgabe',
+      body:`ПРОПАЖА НА МАЯКЕ. У шкафа, откуда исчез судовой журнал, найден красный шарф станционного дежурного Ильи Нестерова. Сторож с причала видел красную полосу в окне мастерской около десяти вечера. Лица он не разглядел.
+
+Полоса набрана со слов сторожа. У нижнего края вырезки приписано: «Это его шарф, я сама зашивала дырку. Но после обеда он ушёл без него. Спросите на кухне, кто остался ночевать в зале ожидания. М. Нестерова».|
+LIGHTHOUSE JOURNAL MISSING. Station clerk Ilya Nesterov’s red scarf was found by the cabinet. A watchman saw a red stripe in the workshop window around ten. He never saw a face.
+
+A note in the margin reads: “I know the scarf. I mended the hole myself. But he went out without it that afternoon. Ask at the kitchen who stayed in the station waiting room. M. Nesterova.”|
+DESAPARICIÓN EN EL FARO. Hallaron la bufanda roja del ferroviario Ilya Nesterov junto al armario. El vigilante vio una franja roja en la ventana hacia las diez. No vio ningún rostro.
+
+Al margen: «Es su bufanda. Yo misma la remendé. Pero salió sin ella aquella tarde. Pregunten en la cocina quién durmió en la sala de espera. M. Nesterova».|
+DISPARITION AU PHARE. L’écharpe rouge du cheminot Ilya Nesterov a été retrouvée près de l’armoire. Vers dix heures, le gardien a vu une bande rouge à la fenêtre. Il n’a pas vu de visage.
+
+En marge : « C’est son écharpe. Je l’ai raccommodée. Mais il est parti sans elle cet après-midi-là. Demandez en cuisine qui a dormi dans la salle d’attente. M. Nesterova. »|
+VERSCHWUNDEN IM LEUCHTTURM. Am Schrank lag der rote Schal des Bahnhofswärters Ilja Nesterow. Um zehn sah der Wachmann einen roten Streifen im Fenster. Ein Gesicht sah er nicht.
+
+Am Rand: „Sein Schal, ja. Ich habe ihn selbst geflickt. Aber am Nachmittag ging er ohne ihn. Fragt in der Küche, wer im Wartesaal übernachtet hat. M. Nesterowa.“`,
+    },
+    kitchen:{
+      art:'receipt',
+      title:'Талон на ночной ужин|Late supper stub|Vale de la cena|Ticket du repas de nuit|Bon fürs späte Abendessen',
+      date:'18 ноября · 21:45–22:20|18 November · 21:45–22:20|18 de noviembre · 21:45–22:20|18 novembre · 21 h 45–22 h 20|18. November · 21:45–22:20',
+      body:`«Горин. Один чай с собой, 21:34. Обмотал термос красным шарфом с сушилки. Сказал, завтра вернёт».
+
+Ниже — список для подачи в зал ожидания: «Шесть порций. Нестеров встречал людей с первого автобуса в 21:45 и носил тарелки, пока в 22:20 не подошёл последний. Смотрительница попросила подпись, у них на станции сломались часы».
+
+Подпись повара и штамп станции. От зала ожидания до маяка даже летом полчаса пешком.|
+“Gorin. One tea to go, 21:34. Wrapped his flask in the red scarf from the drying rack. Said he’d bring it back tomorrow.”
+
+Waiting room order: “Six bowls. Nesterov welcomed passengers off the first bus at 21:45 and served them until the last bus at 22:20. The steward asked him to sign since the station clock was broken.”
+
+Signed by the cook and stamped at the station. Even in summer, the lighthouse is half an hour away on foot.|
+«Gorin. Un té para llevar, 21:34. Envolvió el termo con la bufanda roja que se secaba. Dijo que la devolvería mañana».
+
+Sala de espera: «Seis platos. Nesterov recibió el primer autobús a las 21:45 y sirvió hasta que llegó el último a las 22:20».
+
+Firma del cocinero y sello de la estación. El faro está a media hora a pie, incluso en verano.|
+« Gorin. Un thé à emporter, 21 h 34. A pris l’écharpe rouge qui séchait pour envelopper son thermos. La rapportera demain. »
+
+Salle d’attente : « Six portions. Nesterov a accueilli le premier bus à 21 h 45 et servi jusqu’au dernier, à 22 h 20. »
+
+Signature du cuisinier et cachet de la gare. Même l’été, il faut une demi-heure à pied pour rejoindre le phare.|
+„Gorin. Tee zum Mitnehmen, 21:34. Wickelte seinen Thermosbehälter in den roten Schal vom Wäscheständer. Will ihn morgen zurückbringen.“
+
+Wartesaal: „Sechs Portionen. Nesterow empfing den ersten Bus um 21:45 und servierte bis zur Ankunft des letzten um 22:20.“
+
+Unterschrift des Kochs und Stempel. Zum Leuchtturm läuft man selbst im Sommer eine halbe Stunde.`,
+    },
+    rail:{
+      art:'manifest',
+      title:'Копия грузовой накладной|Freight waybill copy|Copia de la carta de porte|Copie du bordereau de fret|Kopie des Frachtbriefs',
+      date:'18 ноября · 22:12|18 November · 22:12|18 de noviembre · 22:12|18 novembre · 22 h 12|18. November · 22:12',
+      body:`Отправитель: М. Горин. Груз: рама № 4, пустая. Взято на борт у маячного причала, 22:12. К получению: склад за типографией, до открытия набережной.
+
+Квитанция расщеплена у сгиба. Под ней — копирка с записью из другого бланка: «18:40. Подрядчику Горину выдан запасной ключ. Подходит к служебной двери и шкафу с журналами. Вернуть утром». На полях лодочник записал вес рамы дважды. Один раз — без груза, второй — почти на полкило больше.|
+Sender: M. Gorin. Cargo: frame No. 4, empty. Loaded at the lighthouse landing, 22:12. Hold at the warehouse behind the print shop until the waterfront reopens.
+
+The fold exposes a carbon copy of another form: “18:40. Spare key issued to contractor Gorin. Opens both service door and log cabinet. Return in the morning.” The boatman weighed the frame twice. The second time it was nearly half a kilo heavier.|
+Remitente: M. Gorin. Carga: marco n.º 4, vacío. Embarque en el faro, 22:12. Destino: almacén tras la imprenta.
+
+Bajo el pliegue hay un calco: «18:40. Entregada al contratista Gorin una llave de la puerta de servicio y del armario de diarios». El barquero pesó el marco dos veces. La segunda pesaba casi medio kilo más.|
+Expéditeur : M. Gorin. Fret : cadre n° 4, vide. Embarqué au phare, 22 h 12. Destination : entrepôt derrière l’imprimerie.
+
+Dans le pli, un double carbone : « 18 h 40. Double de la porte de service et de l’armoire des journaux remis à l’entrepreneur Gorin. » Le batelier a pesé le cadre deux fois. Presque un demi-kilo de plus au second passage.|
+Absender: M. Gorin. Fracht: Rahmen Nr. 4, leer. Verladen am Leuchtturm, 22:12. Ziel: Lager hinter der Druckerei.
+
+In der Falte steckt ein Durchschlag: „18:40. Ersatzschlüssel für Diensttür und Journalschrank an Bauunternehmer Gorin ausgehändigt.“ Der Fährmann wog den Rahmen zweimal. Beim zweiten Mal war er fast ein halbes Kilo schwerer.`,
+    },
+    studio:{
+      art:'film',
+      title:'Контактный отпечаток|Contact print|Hoja de contactos|Planche-contact|Kontaktabzug',
+      date:'18 ноября · кадры 6–8|18 November · frames 6–8|18 de noviembre · fotogramas 6–8|18 novembre · vues 6–8|18. November · Bilder 6–8',
+      body:`Кадр 6. В окне маяка человек держит термос. На стекле — только красный отблеск от тряпки вокруг термоса.
+
+Кадр 7. У служебного стола открыта задняя стенка рамы с выжженной цифрой 4. Человек задвигает туда толстую книгу с латунными уголками. Перстень на руке тот же, что на портрете Горина из газетного архива.
+
+Кадр 8. Над башней белая вспышка. На конверте лаборант написал: «Плёнку снимал через бухту. Часы в камере сбились. Последние два кадра сняты с разницей в десять секунд».|
+Frame 6. A figure by the lighthouse window is holding a flask. The red in the glass is the reflection of the cloth wrapped around it.
+
+Frame 7. The back of a picture frame marked 4 is open. The figure slides in a thick book with brass corners. The ring on his hand matches Gorin’s in the newspaper archive.
+
+Frame 8. A white flash above the tower. The technician wrote on the envelope: “Shot from across the bay. Camera clock was wrong. Last two exposures ten seconds apart.”|
+Fotograma 6. Una figura sostiene un termo. El rojo de la ventana es el reflejo del paño que lo envuelve.
+
+Fotograma 7. Alguien mete un libro con esquinas de latón en el reverso abierto del marco 4. Lleva el mismo anillo que Gorin en el retrato del periódico.
+
+Fotograma 8. Un destello blanco sobre la torre. «Tomado desde la otra orilla. Reloj de la cámara desajustado. Diez segundos entre las dos últimas tomas».|
+Vue 6. Une silhouette tient un thermos. Le rouge dans la vitre vient du tissu qui l’enveloppe.
+
+Vue 7. Un homme glisse un livre aux coins de laiton derrière le cadre n° 4. Il porte la même bague que Gorin sur le portrait du journal.
+
+Vue 8. Un éclair blanc au-dessus de la tour. « Pris depuis l’autre rive. Horloge de l’appareil déréglée. Dix secondes entre les deux dernières vues. »|
+Bild 6. Jemand hält eine Thermosflasche. Das Rot im Fenster ist die Spiegelung des Tuchs darum.
+
+Bild 7. Der Mann schiebt ein Buch mit Messingecken in die offene Rückwand von Rahmen Nr. 4. Er trägt denselben Ring wie Gorin auf dem Zeitungsfoto.
+
+Bild 8. Weißer Blitz über dem Turm. „Vom anderen Ufer aufgenommen. Kamerauhr verstellt. Zehn Sekunden zwischen den letzten beiden Bildern.“`,
+    },
+    observatory:{
+      art:'letter',
+      title:'Отметка дежурного астронома|Night observer’s log|Registro del astrónomo de guardia|Relevé de l’astronome de garde|Aufzeichnung der Nachtwache',
+      date:'18 ноября · 21:56|18 November · 21:56|18 de noviembre · 21:56|18 novembre · 21 h 56|18. November · 21:56',
+      body:`«21:56:40, по хронометру. Одиночный белый разряд над маяком. Перегорел ввод на западной стене. Больше вспышек за ночь не было».
+
+Дежурный сверял хронометр по эфирному сигналу. Рядом есть запись о сбившихся станционных часах: «Стоят на 22:05, стрелки переводили вручную ещё до грозы. Ждать мастера».
+
+Кадр с книгой сделан в 21:56:30. В это время Нестеров уже подавал ужин в зале ожидания.|
+“21:56:40 by chronometer. Single white flash above the lighthouse. The feed on the west wall burnt out. No further flashes that night.”
+
+The observer set his chronometer by the radio time signal. A note alongside reads: “Station clock stopped at 22:05. Hands moved manually before the storm. Awaiting repair.”
+
+That puts the frame with the book at 21:56:30. Nesterov was already serving supper in the waiting room.|
+«21:56:40, por cronómetro. Un único destello blanco sobre el faro. Ningún otro en toda la noche».
+
+El astrónomo ajustó su cronómetro por radio. «El reloj de la estación marca las 22:05 desde antes de la tormenta».
+
+La toma del libro es de las 21:56:30. Nesterov ya servía la cena en la estación.|
+« 21 h 56 min 40 s au chronomètre. Un seul éclair blanc au-dessus du phare de toute la nuit. »
+
+Le chronomètre est réglé par signal radio. « L’horloge de la gare est arrêtée à 22 h 05 depuis avant l’orage. »
+
+La photo du livre date donc de 21 h 56 min 30 s. Nesterov servait déjà le repas à la gare.|
+„21:56:40 laut Chronometer. Ein einziger weißer Blitz über dem Leuchtturm in der ganzen Nacht.“
+
+Der Chronometer wurde per Funksignal gestellt. „Die Bahnhofsuhr steht seit vor dem Gewitter auf 22:05.“
+
+Das Buch wurde um 21:56:30 fotografiert. Nesterow servierte da bereits im Wartesaal.`,
+    },
+    printshop:{
+      art:'proof',
+      title:'Невыпущенная полоса|Unpublished proof|Prueba de imprenta sin publicar|Épreuve non publiée|Unveröffentlichter Andruck',
+      date:'17 ноября · пробный оттиск|17 November · press proof|17 de noviembre · prueba|17 novembre · épreuve|17. November · Andruck',
+      body:`Текст вычеркнут красным. Под графой «Усиленный морской крепёж, опоры 1–8» стоит подпись Матвея Горина. В приложенной складской ведомости по той же накладной — обычные болты меньшего диаметра. Остаток денег списан как оплата уже выполненного монтажа.
+
+Наборщик оставил записку: «Не пустили в тираж. Сказали, бумаги можно истолковать по-разному и нужен независимый замер. Смотритель болты уже мерил и записал размеры в судовой журнал. Инспектор приезжает утренним катером».|
+The text is struck out in red. Matvey Gorin signed for reinforced marine fasteners for supports 1–8. The warehouse copy of the same invoice lists ordinary bolts of a smaller diameter. The remaining money was booked as labour already completed.
+
+The typesetter left a note: “They stopped the press. Said we’d need an independent measurement. The keeper already measured the bolts and wrote it in the journal. The inspector arrives on the morning ferry.”|
+Texto tachado en rojo. Matvey Gorin firmó la recepción de pernos marinos reforzados. La copia del almacén indica pernos corrientes de menor diámetro. El dinero sobrante se declaró como mano de obra.
+
+Nota del tipógrafo: «Pararon la tirada. Quieren medidas independientes. El farero ya las anotó en el diario. El inspector llega en el ferri de la mañana».|
+Texte barré en rouge. Matveï Gorin a signé pour des boulons marins renforcés. La copie du dépôt indique des boulons ordinaires plus fins. Le solde a été comptabilisé en main-d’œuvre.
+
+Mot du typographe : « Tirage arrêté. Ils veulent une mesure indépendante. Le gardien a déjà noté les dimensions dans le journal. L’inspecteur arrive par le ferry du matin. »|
+Rot gestrichen. Matwei Gorin quittierte verstärkte Schiffsbolzen. Die Lagerkopie nennt gewöhnliche, dünnere Bolzen. Der Restbetrag wurde als bereits geleistete Arbeit verbucht.
+
+Notiz des Setzers: „Druck gestoppt. Sie wollen unabhängige Messungen. Der Wärter hat sie ins Journal geschrieben. Der Prüfer kommt mit der Morgenfähre.“`,
+    },
+  };
+  const brief = `Ночью, пока бухту трепал шторм, из шкафа на маяке пропал судовой журнал. Утром здесь ждут инспектора, а газета уже назвала подозреваемого. Собери материалы, сопоставь свидетельства и составь заключение.|
+While the storm battered the bay, a journal vanished from the lighthouse cabinet. An inspector is due in the morning, and the papers already have a suspect. Collect the records and compare the accounts.|
+Durante la tormenta desapareció un diario del armario del faro. El inspector llega por la mañana y el periódico ya tiene sospechoso. Reúne las pruebas y contrasta las versiones.|
+Pendant la tempête, un journal a disparu de l’armoire du phare. Un inspecteur est attendu le matin et la presse a déjà un suspect. Réunis les pièces et confronte les témoignages.|
+Während des Sturms verschwand ein Journal aus dem Leuchtturmschrank. Morgens kommt der Prüfer, die Zeitung hat schon einen Verdächtigen. Sammle die Belege und vergleiche die Aussagen.`;
+  const ending = `В 05:40 лодочник открыл склад за типографией. Раму № 4 он узнал по весу. Из-за её задней стенки достали судовой журнал. На корешке осталась полоса красной шерсти: Горин обернул книгу шарфом перед тем, как вложить её в раму. Сам шарф он оставил у шкафа.
+
+Инспектор перенаправил утренний катер к старой пристани. Когда сняли настил у третьей опоры, два болта упали в воду сами. На следующий день «Вести бухты» напечатали опровержение и рядом — имена тех, кому Илья Нестеров разносил ужин в ту ночь.
+
+Смотритель бережно вклеил лист 47 обратно. Билет дочери лежал между страницами, сухой и с целым уголком.|
+At 05:40 the boatman opened the warehouse behind the print shop. He recognised frame No. 4 by its weight. The journal was behind its backing. A strand of red wool was caught on the spine: Gorin had wrapped the book in the scarf before fitting it into the frame. He had left the scarf itself by the cabinet.
+
+The inspector diverted the morning ferry to the old landing. Two bolts fell into the water when the boards over support No. 3 came up. The next day, the Gazette printed a correction and the names of the passengers Ilya Nesterov had fed that night.
+
+The keeper pasted page 47 back in. His daughter’s ticket lay between the pages, dry and unpunched.|
+A las 05:40 el barquero abrió el almacén. Reconoció el marco 4 por su peso. Detrás estaba el diario, con un hilo rojo en el lomo: Gorin había envuelto el diario con la bufanda antes de encajarlo en el marco. Dejó la bufanda junto al armario.
+
+El inspector desvió el ferri al viejo embarcadero. Al levantar las tablas del pilar 3, dos pernos cayeron al agua. El periódico publicó una rectificación y los nombres de las personas a las que Nesterov dio de cenar.
+
+El farero pegó de nuevo la página 47. Entre las hojas guardó el billete intacto de su hija.|
+À 5 h 40, le batelier a ouvert l’entrepôt. Il a reconnu le cadre n° 4 à son poids. Le journal se trouvait derrière, un fil rouge pris dans sa reliure : Gorin avait enveloppé le livre dans l’écharpe avant de le glisser dans le cadre. Il avait laissé l’écharpe près de l’armoire.
+
+L’inspecteur a dérouté le ferry vers le vieux quai. En soulevant les planches du pilier n° 3, deux boulons sont tombés à l’eau. La Gazette a publié un rectificatif et les noms des voyageurs servis par Nesterov.
+
+Le gardien a recollé la page 47. Le billet intact de sa fille reposait entre les pages.|
+Um 05:40 öffnete der Fährmann das Lager. Er erkannte Rahmen Nr. 4 am Gewicht. Dahinter lag das Journal, ein roter Wollfaden am Rücken: Gorin hatte das Buch vor dem Einlegen in den Rahmen in den Schal gewickelt. Den Schal ließ er am Schrank zurück.
+
+Der Prüfer leitete die Fähre zur alten Anlegestelle um. Beim Abheben der Bohlen über Pfeiler Nr. 3 fielen zwei Bolzen ins Wasser. Die Zeitung druckte eine Richtigstellung und die Namen der Reisenden, denen Nesterow das Abendessen gebracht hatte.
+
+Der Wärter klebte Blatt 47 wieder ein. Die trockene, unbenutzte Fahrkarte seiner Tochter lag zwischen den Seiten.`;
+  const questions = [
+    {label:'Кто забрал журнал?', choices:['Илья Нестеров','Матвей Горин','Смотритель маяка'], answer:1, sources:['studio','kitchen','observatory']},
+    {label:'Как его вывезли?', choices:['В чайном термосе','В ящике с крепежом','За задней стенкой рамы'], answer:2, sources:['studio','rail']},
+    {label:'Зачем его забрали?', choices:['Скрыть подмену крепежа','Перепродать старый журнал','Спрятать маршрут катера'], answer:0, sources:['printshop','lighthouse']},
+  ];
+  function artwork(id,ctx,width,height) {
+    const item = evidence[id];
+    const art = item.art;
+    const paper = {letter:'#e8d5a5',news:'#dfcba2',receipt:'#f4e3b8',manifest:'#b4cac0',film:'#ded4b6',proof:'#e6c6b0'};
+    ctx.fillStyle = paper[art];
+    ctx.fillRect(0,0,width,height);
+    ctx.strokeStyle = '#58462f';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(10,10,width-20,height-20);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#362e27';
+    ctx.font = 'bold 25px Georgia, serif';
+    ctx.fillText(localized(item.title),width*.5,46,width-40);
+    ctx.font = '15px system-ui, sans-serif';
+    ctx.fillText(localized(item.date),width*.5,height-20,width-42);
+    if (art === 'film') {
+      const gap = 8;
+      const frameWidth = (width-48-gap*2)/3;
+      for(let index=0;index<3;index++) {
+        const x = 24+index*(frameWidth+gap);
+        ctx.fillStyle = '#353a37';
+        ctx.fillRect(x,64,frameWidth,height-103);
+        ctx.fillStyle = '#777c6c';
+        ctx.fillRect(x+6,72,frameWidth-12,height-120);
+        ctx.strokeStyle = '#cbbd9e';
+        ctx.strokeRect(x+15,84,frameWidth-30,height-142);
+        if (index===0) {
+          ctx.fillStyle = '#9b4738';
+          ctx.fillRect(x+frameWidth*.40,110,frameWidth*.32,15);
+          ctx.fillStyle = '#c8c0a9';
+          ctx.fillRect(x+frameWidth*.48,99,frameWidth*.18,50);
+        } else if (index===1) {
+          ctx.fillStyle = '#3e4134';
+          ctx.fillRect(x+20,91,frameWidth-40,height-158);
+          ctx.fillStyle = '#c0a77c';
+          ctx.fillRect(x+39,109,frameWidth-65,39);
+          ctx.fillStyle = '#312e2a';
+          ctx.fillText('4',x+28,110);
+        } else {
+          ctx.fillStyle = '#3b4544';
+          ctx.fillRect(x+frameWidth*.37,114,frameWidth*.24,64);
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = '#fff2cd';
+          ctx.beginPath();
+          ctx.moveTo(x+frameWidth*.64,77);
+          ctx.lineTo(x+frameWidth*.45,102);
+          ctx.lineTo(x+frameWidth*.59,98);
+          ctx.lineTo(x+frameWidth*.47,121);
+          ctx.stroke();
+        }
+      }
+      return;
+    }
+    const columns = art==='news' ? 2 : 1;
+    const columnWidth = (width-58)/columns;
+    ctx.fillStyle = art==='manifest' ? '#526c63' : '#74604d';
+    for(let column=0;column<columns;column++) {
+      for(let line=0;line<7;line++) {
+        const lineWidth = (columnWidth-11)*(line%3===2 ? .64 : .93);
+        ctx.fillRect(26+columnWidth*column,70+14*line,lineWidth,line%3===0 ? 3 : 2);
+      }
+    }
+    if (art==='proof' || art==='manifest' || art==='receipt') {
+      ctx.strokeStyle = art==='manifest' ? '#427672' : '#a24d3b';
+      ctx.lineWidth = 4;
+      ctx.save();
+      ctx.translate(width*.75,height*.63);
+      ctx.rotate(-.27);
+      ctx.strokeRect(-35,-16,70,32);
+      ctx.beginPath();
+      ctx.moveTo(-26,5);
+      ctx.lineTo(-8,-5);
+      ctx.lineTo(3,3);
+      ctx.lineTo(26,-8);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+  const prefix = 'north-bay-investigation-v1:';
+  function read(key) {
+    try { return localStorage.getItem(prefix+key) === '1'; } catch { return false; }
+  }
+  function write(key) {
+    try { localStorage.setItem(prefix+key,'1'); } catch { return false; }
+    return true;
+  }
+  function complete(answers) {
+    if (!Object.keys(evidence).every(read)) return false;
+    const correct = questions.every(({answer,sources},index) =>
+      answers[index]?.choice === answer && sources.includes(answers[index]?.source));
+    return correct && write('solved');
+  }
+  return {
+    entries:Object.keys(evidence),
+    document(id) {
+      const item = evidence[id];
+      if (!item) return null;
+      return {art:item.art,title:localized(item.title),date:localized(item.date),body:localized(item.body)};
+    },
+    artwork,
+    has:read,
+    add:id => Object.hasOwn(evidence,id) && write(id),
+    solved:() => read('solved'),
+    complete,
+    questions:questions.map(({label,choices}) => ({label,choices})),
+    brief:() => localized(brief),
+    ending:() => localized(ending),
+  };
 })();

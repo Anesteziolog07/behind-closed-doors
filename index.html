@@ -34,10 +34,36 @@
       <nav class="menu-actions" aria-label="Главное меню">
         <a id="newGame" class="menu-button primary" href="#rooms">Новая игра</a>
         <button id="continueGame" class="menu-button" type="button">Продолжить</button>
+        <a class="menu-button" href="#casefile">Материалы дела</a>
         <a class="menu-button" href="#options">Настройки</a>
         <a id="mosaicLink" class="menu-button" href="#mosaic" hidden>Тайное панно</a>
         <a class="menu-button" href="#exit">Выход</a>
       </nav>
+    </div>
+  </section>
+  <section id="casefile" class="screen" aria-labelledby="caseTitle" hidden>
+    <div class="sheet case-sheet">
+      <header class="case-header">
+        <a class="back" href="#menu">В меню</a>
+        <span id="caseCount" class="case-count"></span>
+      </header>
+      <h2 id="caseTitle" tabindex="-1">Пропавший журнал</h2>
+      <p class="case-brief" id="caseBrief"></p>
+      <div id="caseEvidence" class="case-evidence"></div>
+      <p id="caseEmpty">Найденные в комнатах документы будут появляться здесь.</p>
+      <details id="caseTheory" class="case-theory">
+        <summary>Составить заключение</summary>
+        <p id="casePending"></p>
+        <form id="caseForm" hidden>
+          <div id="caseQuestions"></div>
+          <button type="submit" class="menu-button primary">Проверить версию</button>
+          <p id="caseFeedback" role="status"></p>
+        </form>
+      </details>
+      <article id="caseEnding" class="case-document" hidden>
+        <h3 tabindex="-1">Дело закрыто</h3>
+        <p id="caseEpilogue"></p>
+      </article>
     </div>
   </section>
   <section id="mosaic" class="screen" aria-labelledby="mosaicTitle" hidden>

@@ -791,6 +791,18 @@ function prepareModels() {
   buildMachine();
   buildKeepsake();
   buildAmbience();
+  const evidenceSpots = {
+    kitchen:['machine',[.06,.727,.51],[-Math.PI/2,0,-.18],.29],
+    rail:['machine',[1.55,.727,.52],[-Math.PI/2,0,.18],.38],
+    studio:['ambience',[-.28,-.022,.028],[-Math.PI/2,0,-.20],.34],
+    observatory:['clue',[.46,-.283,.11],[0,0,-.10],.33],
+    printshop:['machine',[.06,.727,.48],[-Math.PI/2,0,.12],.40],
+  };
+  const spot = evidenceSpots[chapter.style];
+  if (spot) {
+    const [station,position,rotation,width] = spot;
+    placeCaseEvidence(station,groups[station],position,rotation,width);
+  }
   equipmentMotion.value=Number(game.engineRun);
 }
 function prepareControls() { for(const setupControl of chapterControls) setupControl(); }
@@ -1261,6 +1273,32 @@ function wovenMat(parent,position,size,colors) {
     new THREE.MeshStandardMaterial({map:cloth,roughness:1}),[x,y,z]);
   rug.rotation.x = -Math.PI/2;
   rug.castShadow = false;
+}
+
+function placeCaseEvidence(station,parent,position,rotation,width=.36) {
+  const evidence = Investigation.document(roomId);
+  if (!evidence || Investigation.has(roomId)) return;
+  const height = width*(evidence.art==='receipt' ? .53 : .64);
+  const paper = detailBox(parent,[width,height,.008],roomMaterial(0xd4c19b),position);
+  paper.rotation.set(...rotation);
+  const art = canvasTexture(480,232,(ctx,w,h)=>Investigation.artwork(roomId,ctx,w,h));
+  const print = new THREE.Mesh(new THREE.PlaneGeometry(width-.005,height-.005),
+    new THREE.MeshBasicMaterial({map:art.texture}));
+  print.position.z = .0045;
+  paper.add(print);
+  bindControl(paper,station,'Осмотреть документ',()=>{
+    const saved = Investigation.add(roomId);
+    if (saved) {
+      paper.visible = false;
+      playEffect('bell');
+      needsShadow = true;
+      byId('inventoryStatus').textContent = t('Документ добавлен в материалы дела.');
+    }
+    const buttons = [action('Продолжить осмотр',()=>modal.close(),true)];
+    if (saved) buttons.unshift(action('Открыть папку дела',()=>
+      location.assign(roomReturn.href.split('#')[0]+'#casefile/'+roomId)));
+    showModal(evidence.title,evidence.date+'\n\n'+evidence.body,buttons);
+  },()=>paper.visible && !Investigation.has(roomId));
 }
 
 const firstAngle = Math.PI/4;
