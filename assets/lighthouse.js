@@ -92,7 +92,10 @@ const signal = [1, 0, 2];
 const cabinetCode = [2, 6, 4];
 const doorway = [2.94,1.37,-.72];
 const windowWeather = 'rain';
-const fixedInspections = ['porthole'];
+const fixedInspections = ['porthole','chart','cabinet','screen','relay','exit','coastalPrint'];
+const inspectionForeground = {
+  exit:['projector','projectorLens','projectorDisk','cat','stool','desk','drawer','disk','lamp'],
+};
 const decorActions = {
   bell() {
     bellPressedUntil = performance.now()+125;
@@ -124,11 +127,11 @@ const inventory = {
 const inspectionSizes = {
   desk:[.91,.54], chart:[1.00,.58], porthole:[1.03,.86],
   cabinet:[.89,.74], projector:[.50,.50], screen:[1.11,.63],
-  case:[.87,.74], exit:[.77,1.20], lamp:[.46,.46], radio:[.42,.34], relay:[.55,.60],
+  case:[.87,.74], exit:[1.11,1.60], lamp:[.46,.46], radio:[.42,.34], relay:[.55,.60], coastalPrint:[.42,.33],
 };
-const inspectionAngles = {projector:.61,relay:-Math.PI/2,porthole:0};
+const inspectionAngles = {projector:.61,relay:-Math.PI/2,porthole:0,exit:-Math.PI/2};
 const inspectionElevations = {desk:12,chart:2.5,porthole:3.0,cabinet:3.6,
-  projector:8.9,screen:2.6,case:8.3,exit:3.8,lamp:7.8,radio:3.4,relay:0};
+  projector:8.9,screen:2.6,case:8.3,exit:0,lamp:7.8,radio:3.4,relay:0,coastalPrint:0};
 const inspectionClues = {
   chart:() => 'От открытого моря к берегу расположены бакены 2, 6 и 4.',
   cabinet:() => !game.cabinet ? 'От дальнего бакена к берегу.' : '',
@@ -142,12 +145,13 @@ const stations = {
   projector: ['Сигнальный фонарь', [.98,1.22,.21], null, ['projector','projectorLens','projectorDisk']],
   screen: ['Экран', [.82,2.10,2.40], 'south', ['screen']],
   case: ['Морской сундук', [-1.79,.71,1.83], 'south', ['case','caseLid','key']],
-  exit: ['Выход', [2.73,1.28,-.23], 'east', ['exit','exitFrame']],
+  exit: ['Выход', [2.88,1.45,-.72], 'east', ['exit','exitFrame']],
   lamp: ['Настольная лампа', [.40,1.48,-2.07], 'north', ['lamp']],
   radio: ['Рация', [2.56,2.22,2.08], 'east', ['radio','radioDial']],
   relay: ['Панель питания', [2.74,2.00,.69], 'east', ['relay']],
   bell: ['Звонок', [-2.76,1.23,1.37], 'west', ['bell','bellPlunger']],
   cat: ['Погладить кошку', [-1.61,.25,-.51], null, ['cat']],
+  coastalPrint: ['Картина с маяком',[-.55,1.76,-2.414],'north',['coastalPrint']],
 };
 const newGame = () => ({
   drawer:false, diskFound:false, cabinet:false, lensFound:false, diskIn:false, lensIn:false,
@@ -195,7 +199,7 @@ function getHints() {
   ];
 }
 const rotatedSurfaces = {
-  north:['north','desk','drawer','disk','lamp','porthole','chart'],
+  north:['north','desk','drawer','disk','lamp','porthole','chart','coastalPrint'],
   south:['south','screen','case','caseLid','key'],
   west:['west','cabinet','cabinetBack','lens','bell','bellPlunger'],
   east:['east','exitFrame','exit','shelf','radio','radioDial','relay'],
@@ -574,8 +578,12 @@ function prepareStormDetails() {
     ctx.lineTo(24,h-22);ctx.fill();
     ctx.fillStyle='#ecd2ab';ctx.fillRect(132,105,19,53);ctx.fillRect(127,99,29,12);
   });
-  detailBox(groups.north,[.73,.56,.05],brass,[-.55,1.76,-2.445]);
-  plaque('north',[-.55,1.76,-2.414],.65,.48,0,print.texture).userData.ignoreHit = true;
+  const picture = roomGroup('coastalPrint');
+  detailBox(picture,[.73,.56,.05],brass,[-.55,1.76,-2.445]);
+  plaque('coastalPrint',[-.55,1.76,-2.414],.65,.48,0,print.texture);
+  const throwBlanket = roomMaterial(0x95584d);
+  const folded = lowOval(groups.stool,[-1.94,.719,-1.68],[.172,.026,.148],throwBlanket);
+  folded.rotation.y = .36;
   const cushion = roomMaterial(0x9e5e4d);
   lowOval(groups.stool,[-1.98,.675,-1.63],[.292,.061,.292],cushion);
   const piping = detailMesh(groups.stool,new THREE.TorusGeometry(.281,.011,7,30),
@@ -1064,7 +1072,8 @@ function paintWindowWeather(time) {
   ctx.strokeStyle = '#d7e9f4';
   ctx.fillStyle = '#faffff';
   ctx.lineWidth = .85;
-  for (const [seedX,seedY,depth] of weatherDrops) {
+  for (const [index,[seedX,seedY,depth]] of weatherDrops.entries()) {
+    if (!rain && index>=70) break;
     const y = ((seedY+elapsed*(rain ? .64+depth*.68 : .07+depth*.10))%1)*h;
     const wind = rain ? y*.20 : 19*Math.sin(seedY*18+elapsed*.8)+elapsed*(5+depth*8);
     const x = ((seedX*w+wind)%w+w)%w;
@@ -1075,8 +1084,8 @@ function paintWindowWeather(time) {
       ctx.lineTo(x+2+depth*4,y+11+depth*22);
       ctx.stroke();
     } else {
-      ctx.globalAlpha = .49+depth*.45;
-      ctx.arc(x,y,.75+depth*2.35,0,Math.PI*2);
+      ctx.globalAlpha = .32+depth*.46;
+      ctx.arc(x,y,.65+depth*1.65,0,Math.PI*2);
       ctx.fill();
     }
   }
@@ -1335,6 +1344,7 @@ function bindControl(node,station,label,run,enabled = () => true) {
   objectControls.push(control);
 }
 const hitMaterial = new THREE.MeshBasicMaterial({visible:false});
+const canEnterStation = id => !inspected || stations[inspected]?.[4]?.includes(id);
 function controlBox(parent,station,position,size,label,run,enabled) {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size),hitMaterial);
   mesh.position.set(...position);
@@ -1357,7 +1367,8 @@ function pickFrom(x,y) {
   for (let node = hit?.object; node && node !== room; node = node.parent) {
     const control = node.userData.control;
     if (inspected && control?.station === inspected && control.enabled()) return control;
-    if (!inspected && node.userData.station) return node.userData.station;
+    const station = node.userData.station;
+    if (station && canEnterStation(station)) return station;
   }
   return null;
 }
@@ -1390,7 +1401,8 @@ const controlBounds = new THREE.Box3();
 function positionKeyboardTargets() {
   for (const [id, info] of Object.entries(stations)) {
     const button = keyboardTargets[id];
-    button.hidden = Boolean(inspected || exitFlight || (info[2] && !wallVisible(info[2], angle)));
+    button.hidden = !canEnterStation(id) || Boolean(exitFlight || windowIsOpen() ||
+      (info[2] && !wallVisible(info[2], angle)));
     if (!button.hidden) {
       point.copy(focusPositions[id]);
       positionButton(button);
@@ -1546,17 +1558,18 @@ function restoreInspectionScene() {
   for (const object of isolatedObjects) object.visible = true;
   isolatedObjects.clear();
 }
+function hideInspectionObject(node) {
+  if (!node.visible) return;
+  isolatedObjects.add(node);
+  node.visible = false;
+}
 function isolateInspectionScene() {
   const selectedRoots = stationRoots[inspected];
   for (const node of room.children) {
-    if (selectedRoots.has(node) || !node.visible) continue;
-    isolatedObjects.add(node);
-    node.visible = false;
+    if (!selectedRoots.has(node)) hideInspectionObject(node);
   }
   for (const node of scene.children) {
-    if (node.isLight || node === room || !node.visible) continue;
-    isolatedObjects.add(node);
-    node.visible = false;
+    if (!node.isLight && node !== room) hideInspectionObject(node);
   }
   if (!needsShadow) return;
   objectBounds.makeEmpty();
@@ -1603,6 +1616,7 @@ function animate(time = performance.now()) {
     }
   }
   updateModels(ease);
+  for (const name of inspectionForeground[inspected] ?? []) hideInspectionObject(groups[name]);
   if (exitFlight) {
     renderExitFlight(time);
     return;

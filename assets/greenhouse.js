@@ -89,7 +89,8 @@ document.addEventListener('click',event => {
 
 const doorway = [3.03,1.42,-.626];
 const windowWeather = 'snow';
-const fixedInspections = ['observation'];
+const fixedInspections = ['observation','bench','seedbox','pump','distribution','tags','exit','wateringCan'];
+const inspectionForeground = {};
 const decorActions = {};
 const pressureTarget = [1,2,3];
 const inventory = {
@@ -99,27 +100,28 @@ const inventory = {
   key: ['Ключ','exit','won'],
 };
 const inspectionSizes = {
-  bench:[.91,.54], journal:[.39,.32], seedbox:[.45,.32], pump:[1.08,.88], tank:[.65,.79], exit:[.83,1.23],
-  observation:[.90,.64], distribution:[.64,.52], tags:[.72,.38],
+  bench:[1.02,.58], journal:[.39,.32], seedbox:[.45,.32], pump:[1.08,.88], tank:[.65,.79], exit:[.83,1.23],
+  observation:[.91,1.02], distribution:[.64,.52], tags:[.72,.38], wateringCan:[.39,.33],
 };
 const inspectionAngles = {journal:.09,pump:Math.PI/2,observation:0,distribution:-Math.PI/2};
 const inspectionElevations = {bench:12,journal:23,seedbox:5,pump:0,tank:8.7,exit:4.7,
-  observation:0,distribution:0,tags:3};
+  observation:0,distribution:0,tags:3,wateringCan:6};
 const journalLines = ['Ключ на поплавке.','Пусти воду через щит.','Запасная рукоять','в ящике под цветами.','Нормы полива — на бирках.'];
 const inspectionClues = {journal:() => journalLines.map(line => t(line)).join(' ')};
 const stations = {
-  bench:['Стол для рассады',[1.34,.87,-1.16],'north',['bench','drawer','tray','elbow']],
+  bench:['Стол для рассады',[1.23,.94,-1.23],'north',['bench','drawer','tray','elbow'],['journal','wateringCan']],
   journal:['Журнал садовника',[1.51,1.12,-2.02],'north',['journal']],
   seedbox:['Ящик для семян',[-1.49,.50,1.84],'south',['seedbox']],
   pump:['Щит полива',[-2.65,1.78,-.70],'west',['pump']],
   tank:['Поплавковый бак',[.81,1.07,2.12],'south',['tank','float','key']],
   tags:['Таблички саженцев',[-1.49,1.08,1.62],'south',['tags']],
   distribution:['Распределитель воды',[2.90,2.12,1.52],'east',['distribution']],
-  observation:['Окно оранжереи',[-1.53,2.18,-2.62],'north',['observation']],
+  observation:['Окно оранжереи',[-1.59,2.06,-2.64],'north',['observation']],
+  wateringCan:['Лейка',[2.18,1.33,-1.82],'north',['wateringCan']],
   exit:['Выход',[2.84,1.4,-.54],'east',['exitFrame','exit']],
 };
 const rotatedSurfaces = {
-  north:['north','bench','journal','drawer','tray','elbow','observation'],
+  north:['north','bench','journal','drawer','tray','elbow','observation','wateringCan'],
   west:['west','pump'],
   south:['south','tank','float','key','seedbox','tags'],
   east:['east','exitFrame','exit','distribution'],
@@ -192,7 +194,7 @@ function resolvePuzzles() {
 }
 function getHints() {
   return [
-    [!game.elbowFound,'Осмотри стол для рассады и то, что под столешницей.','Выдвинь ящик и приподними лоток с семенами.', 'elbow'],
+    [!game.elbowFound,'Осмотри стол для рассады и то, что под столешницей.','Выдвинь ящик и переложи лоток с семенами на стол.', 'elbow'],
     [!game.elbowIn,'Для медного колена есть подходящее гнездо.','Поставь деталь в пустое гнездо щита на западной стене.', 'install'],
     [!routeShape(),'Поверни секции так, чтобы вода прошла через каждую.','Начни у левого штуцера, повернув первую секцию вниз. Проследи непрерывный путь до правого штуцера через все 16 секций.', 'pipes'],
     [!game.seedboxOpen,'На щите есть вентиль без рукоятки. Проверь ящик для семян и журнал.','Поверни журнал и посмотри на нижнюю сторону обложки. Перенеси рисунки на замок ящика для семян.', 'box'],
@@ -226,6 +228,7 @@ let valveWheel;
 let valveLamp;
 const seedArt = [];
 let flowArt, filterCartridge, tankFilter, filterHatch, outdoorExit;
+const trayMotion = {progress:0};
 function heldModel(item) {
   if (item === 'filter') return filterCartridge;
   return item === 'wheel' ? seedWheel : groups[item];
@@ -387,7 +390,8 @@ function makeWinterGlass() {
 }
 function prepareModels() {
   const frost = makeWinterGlass();
-  plaque('north',[0,2.067,-2.735],6.28,1.963,0,frost);
+  plaque('north',[-2.77,2.067,-2.735],.74,1.963,0,frost);
+  plaque('north',[1.1725,2.067,-2.735],3.935,1.963,0,frost);
   plaque('south',[0,2.067,2.735],6.28,1.963,Math.PI,frost);
   plaque('west',[-3.185,2.067,0],5.40,1.963,Math.PI/2,frost);
   plaque('east',[3.185,2.067,1.45],2.53,1.963,-Math.PI/2,frost);
@@ -412,6 +416,7 @@ function prepareModels() {
   groups.journal.add(book);
   prepareSeedbox();
   prepareGreenhouseDetails();
+  trayMotion.progress = Number(game.trayMoved);
   restorePipeBoard();
   if (game.waterOn && !game.valveOpen) {
     game.seedboxOpen = game.wheelFound = game.wheelIn = game.valveOpen = true;
@@ -454,8 +459,7 @@ function updateModels(ease) {
   const slide = game.drawer ? .66 : 0;
   const moved = [
     approach(groups.drawer.position,'z',slide,ease),
-    approach(groups.tray.position,'y',game.trayMoved ? .15 : 0,ease),
-    approach(groups.tray.position,'x',game.trayMoved ? -.34 : 0,ease),
+    approach(trayMotion,'progress',game.trayMoved ? 1 : 0,reducedMotion ? 1 : ease*.60),
     approach(doorPivot.rotation,'y',game.won ? 1.48 : 0,ease),
     approach(seedLid.rotation,'x',game.seedboxOpen ? .49 : 0,ease),
     approach(seedLid.position,'z',game.seedboxOpen ? 2.19 : 2.03,ease),
@@ -469,7 +473,11 @@ function updateModels(ease) {
   water.scale.y = Math.max(.02,waterHeight-.25);
   water.position.set(.81,.25+water.scale.y/2,2.12);
   groups.float.position.y = groups.key.position.y = (waterHeight-.29)*.94;
-  groups.tray.position.z = groups.drawer.position.z-(game.trayMoved ? .13 : 0);
+  const transfer = THREE.MathUtils.smoothstep(trayMotion.progress,.24,.77);
+  const lift = THREE.MathUtils.smoothstep(trayMotion.progress,0,.24);
+  const settle = THREE.MathUtils.smoothstep(trayMotion.progress,.77,1);
+  groups.tray.position.set(-.61*transfer,.29*lift-.112*settle,
+    THREE.MathUtils.lerp(groups.drawer.position.z,.018,transfer));
   groups.elbow.position.z = groups.drawer.position.z;
   groups.tray.visible &&= game.drawer;
   groups.elbow.visible &&= game.drawer && !game.elbowFound;
@@ -577,18 +585,48 @@ function prepareGreenhouseDetails() {
   const ceramic = roomMaterial(0xa6c8b3,.14,.45);
   const dark = roomMaterial(0x182e29);
   const observation = roomGroup('observation');
-  for (const x of [-2.26,-.80]) detailBox(observation,[.075,1.03,.095],gold,[x,2.17,-2.61]);
-  for (const y of [1.675,2.665]) detailBox(observation,[1.52,.07,.095],gold,[-1.53,y,-2.61]);
-  const window = detailMesh(observation,new THREE.PlaneGeometry(1.40,.92),
-    new THREE.MeshBasicMaterial({color:0xb1c4bd}),[-1.53,2.17,-2.638]);
+  const sash = roomMaterial(0x385d50,.06,.55);
+  for (const x of [-2.385,-1.59,-.795]) detailBox(observation,[.067,1.94,.104],sash,[x,2.065,-2.67]);
+  for (const y of [1.13,1.81,2.54,3.015]) detailBox(observation,[1.59,.055,.116],sash,[-1.59,y,-2.67]);
+  detailBox(observation,[1.68,.083,.32],wood,[-1.59,1.14,-2.545]);
+  detailBox(observation,[1.65,.03,.325],gold,[-1.59,1.193,-2.547]);
+  for (const x of [-1.665,-1.515]) {
+    detailBox(observation,[.042,.125,.033],gold,[x,2.01,-2.601]);
+    detailBox(observation,[.025,.105,.061],gold,[x,2.01,-2.569]);
+  }
+  const window = detailMesh(observation,new THREE.PlaneGeometry(1.59,1.963),
+    new THREE.MeshBasicMaterial({color:0xb1c4bd}),[-1.59,2.067,-2.739]);
   window.castShadow = false;
   new THREE.TextureLoader().load(byId('windowView').querySelector('img').src,image => {
     image.encoding = THREE.sRGBEncoding;
+    image.repeat.y = .87;
+    image.offset.y = .105;
     window.material.map = image;
     window.material.color.set(0xffffff);
     window.material.needsUpdate = true;
     needsShadow = true;
   });
+  const shine = new THREE.MeshBasicMaterial({color:0xe9fff4,transparent:true,opacity:.11,depthWrite:false});
+  for (const x of [-2.02,-1.26]) {
+    const reflection = detailMesh(observation,new THREE.PlaneGeometry(.046,1.59),shine,[x,2.10,-2.726]);
+    reflection.rotation.z = -.24;
+    reflection.castShadow = false;
+    reflection.userData.ignoreHit = true;
+  }
+  const can = roomGroup('wateringCan');
+  const canMat = roomMaterial(0x47787b,.29,.49);
+  const canRim = roomMaterial(0xad7543,.45,.40);
+  detailMesh(can,new THREE.CylinderGeometry(.156,.202,.30,24),canMat,[2.19,1.235,-1.83]);
+  detailMesh(can,new THREE.CylinderGeometry(.154,.154,.014,24),canRim,[2.19,1.391,-1.83]);
+  detailMesh(can,new THREE.CylinderGeometry(.077,.077,.016,24),dark,[2.19,1.400,-1.83]);
+  const tube = (points,radius,material) => detailMesh(can,
+    new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map(point => new THREE.Vector3(...point))),18,radius,10),
+    material,[0,0,0]);
+  tube([[2.31,1.22,-1.86],[2.43,1.26,-1.85],[2.51,1.35,-1.84]],.037,canMat);
+  const rose = detailMesh(can,new THREE.CylinderGeometry(.067,.041,.045,16),canRim,[2.53,1.38,-1.83]);
+  rose.rotation.z = -.66;
+  tube([[2.06,1.25,-1.84],[1.94,1.34,-1.84],[1.98,1.50,-1.84],[2.11,1.40,-1.84]],.025,canRim);
+  wovenMat(groups.bench,[.34,1.082,-1.92],[.42,.51],['#ab8068','#ead3aa']);
   const tags = roomGroup('tags');
   for (const [i,x] of [-1.10,-1.49,-1.87].entries()) {
     detailBox(tags,[.028,.24,.033],wood,[x,1.03,1.64]);
@@ -672,7 +710,7 @@ function prepareControls() {
   bindControl(groups.tray,'bench','Отодвинуть лоток',() => {game.trayMoved = true; update();},
     () => game.drawer && !game.trayMoved);
   controlBox('elbow','bench',[1.35,.956,-1.84],[.28,.08,.28],'Взять медное колено',() => take('elbow'),
-    () => game.drawer && game.trayMoved && !game.elbowFound);
+    () => game.drawer && game.trayMoved && trayMotion.progress>.45 && !game.elbowFound);
   seedDialPositions.forEach((x,i) => {
     controlBox('seedbox','seedbox',[x,.49,1.577],[.156,.146,.034],
       () => t('Знак {0}: {1}',i+1,t(seedSigns[game.seedMarks[i]])),() => {
@@ -1021,7 +1059,8 @@ function paintWindowWeather(time) {
   ctx.strokeStyle = '#d7e9f4';
   ctx.fillStyle = '#faffff';
   ctx.lineWidth = .85;
-  for (const [seedX,seedY,depth] of weatherDrops) {
+  for (const [index,[seedX,seedY,depth]] of weatherDrops.entries()) {
+    if (!rain && index>=70) break;
     const y = ((seedY+elapsed*(rain ? .64+depth*.68 : .07+depth*.10))%1)*h;
     const wind = rain ? y*.20 : 19*Math.sin(seedY*18+elapsed*.8)+elapsed*(5+depth*8);
     const x = ((seedX*w+wind)%w+w)%w;
@@ -1032,8 +1071,8 @@ function paintWindowWeather(time) {
       ctx.lineTo(x+2+depth*4,y+11+depth*22);
       ctx.stroke();
     } else {
-      ctx.globalAlpha = .49+depth*.45;
-      ctx.arc(x,y,.75+depth*2.35,0,Math.PI*2);
+      ctx.globalAlpha = .32+depth*.46;
+      ctx.arc(x,y,.65+depth*1.65,0,Math.PI*2);
       ctx.fill();
     }
   }
@@ -1292,6 +1331,7 @@ function bindControl(node,station,label,run,enabled = () => true) {
   objectControls.push(control);
 }
 const hitMaterial = new THREE.MeshBasicMaterial({visible:false});
+const canEnterStation = id => !inspected || stations[inspected]?.[4]?.includes(id);
 function controlBox(parent,station,position,size,label,run,enabled) {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size),hitMaterial);
   mesh.position.set(...position);
@@ -1314,7 +1354,8 @@ function pickFrom(x,y) {
   for (let node = hit?.object; node && node !== room; node = node.parent) {
     const control = node.userData.control;
     if (inspected && control?.station === inspected && control.enabled()) return control;
-    if (!inspected && node.userData.station) return node.userData.station;
+    const station = node.userData.station;
+    if (station && canEnterStation(station)) return station;
   }
   return null;
 }
@@ -1347,7 +1388,8 @@ const controlBounds = new THREE.Box3();
 function positionKeyboardTargets() {
   for (const [id, info] of Object.entries(stations)) {
     const button = keyboardTargets[id];
-    button.hidden = Boolean(inspected || exitFlight || (info[2] && !wallVisible(info[2], angle)));
+    button.hidden = !canEnterStation(id) || Boolean(exitFlight || windowIsOpen() ||
+      (info[2] && !wallVisible(info[2], angle)));
     if (!button.hidden) {
       point.copy(focusPositions[id]);
       positionButton(button);
@@ -1503,17 +1545,18 @@ function restoreInspectionScene() {
   for (const object of isolatedObjects) object.visible = true;
   isolatedObjects.clear();
 }
+function hideInspectionObject(node) {
+  if (!node.visible) return;
+  isolatedObjects.add(node);
+  node.visible = false;
+}
 function isolateInspectionScene() {
   const selectedRoots = stationRoots[inspected];
   for (const node of room.children) {
-    if (selectedRoots.has(node) || !node.visible) continue;
-    isolatedObjects.add(node);
-    node.visible = false;
+    if (!selectedRoots.has(node)) hideInspectionObject(node);
   }
   for (const node of scene.children) {
-    if (node.isLight || node === room || !node.visible) continue;
-    isolatedObjects.add(node);
-    node.visible = false;
+    if (!node.isLight && node !== room) hideInspectionObject(node);
   }
   if (!needsShadow) return;
   objectBounds.makeEmpty();
@@ -1560,6 +1603,7 @@ function animate(time = performance.now()) {
     }
   }
   updateModels(ease);
+  for (const name of inspectionForeground[inspected] ?? []) hideInspectionObject(groups[name]);
   if (exitFlight) {
     renderExitFlight(time);
     return;

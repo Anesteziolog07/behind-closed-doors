@@ -204,7 +204,7 @@ const Locale = (() => {
 У тебя есть ключ. Поверни комнату и найди дверь.|You have the key. Rotate the room and find the door.|Ya tienes la llave. Gira la sala y busca la puerta.|Tu as la clé. Tourne la salle et trouve la porte.|Du hast den Schlüssel. Drehe den Raum und suche die Tür.
 Выбери ключ в инвентаре и нажми на дверь.|Select the key in your inventory and tap the door.|Selecciona la llave en el inventario y toca la puerta.|Sélectionne la clé dans l’inventaire et touche la porte.|Wähle den Schlüssel im Inventar und tippe auf die Tür.
 Осмотри стол для рассады и то, что под столешницей.|Examine the potting bench and look beneath its top.|Examina la mesa de cultivo y mira debajo del tablero.|Examine la table de rempotage et regarde sous le plateau.|Sieh dir den Pflanztisch und die Unterseite der Platte an.
-Выдвинь ящик и приподними лоток с семенами.|Open the drawer and move the seed tray.|Abre el cajón y aparta la bandeja de semillas.|Ouvre le tiroir et déplace le plateau de graines.|Öffne die Schublade und verschiebe die Saatschale.
+Выдвинь ящик и переложи лоток с семенами на стол.|Open the drawer and put the seed tray on the worktop.|Abre el cajón y pon la bandeja de semillas sobre la mesa.|Ouvre le tiroir et pose le plateau de graines sur la table.|Öffne die Schublade und stelle die Saatschale auf die Tischplatte.
 Для медного колена есть подходящее гнездо.|There’s a socket for the copper elbow.|Hay un hueco para el codo de cobre.|Il y a un emplacement pour le coude en cuivre.|Es gibt eine passende Aussparung für den Kupferbogen.
 Поставь деталь в пустое гнездо щита на западной стене.|Fit the part in the empty slot on the west wall’s panel.|Coloca la pieza en el hueco del panel de la pared oeste.|Insère la pièce dans l’emplacement vide du panneau sur le mur ouest.|Setze das Teil in die leere Aussparung der Tafel an der Westwand ein.
 Поверни секции так, чтобы вода прошла через каждую.|Turn the tiles so water flows through every section.|Gira las piezas para que el agua pase por todos los tramos.|Tourne les pièces pour que l’eau traverse chaque section.|Drehe die Rohrstücke so, dass Wasser durch alle Abschnitte fließt.
@@ -228,6 +228,8 @@ const Locale = (() => {
 Реле {0}|Relay {0}|Relé {0}|Relais {0}|Relais {0}
 ЗАСОВЫ|DOOR BOLTS|PESTILLOS|VERROUS|RIEGEL
 Засов {0}|Bolt {0}|Pestillo {0}|Verrou {0}|Riegel {0}
+Картина с маяком|Lighthouse painting|Cuadro del faro|Tableau du phare|Leuchtturmbild
+Лейка|Watering can|Regadera|Arrosoir|Gießkanne
 Погладить кошку|Pet the cat|Acariciar al gato|Caresser le chat|Katze streicheln
 Посмотреть в окно|Look through the window|Mirar por la ventana|Regarder par la fenêtre|Aus dem Fenster schauen
 Проверь питание у двери. Одна кнопка меняет несколько ламп.|Check the power panel by the door. A button affects several lamps.|Revisa el panel junto a la puerta. Un botón cambia varias luces.|Vérifie le panneau près de la porte. Un bouton agit sur plusieurs lampes.|Prüfe die Stromtafel an der Tür. Eine Taste schaltet mehrere Lampen.

@@ -98,6 +98,7 @@ body.greenhouse{--ink:#f3edd4;--sub:#c0c7b4;--gold:#ead39c;--bg:#1a2722}
 .window-view img,.window-view canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .window-view img{object-position:center 42%;transform:scale(1.09)}
 .window-view[data-weather=rain] img{filter:saturate(.79) brightness(.77)}
+.window-view[data-weather=snow] img{object-position:center 49%;transform:scale(1.015)}
 .window-view[data-weather=clear] img{filter:saturate(1.15) brightness(1.12)}
 .window-view:after{content:'';position:absolute;inset:0;box-shadow:inset 0 0 65px 18px #091a20b3,inset 0 0 0 6px #243a3a}
 .window-view:not([hidden])~.back-inspect{z-index:4}
