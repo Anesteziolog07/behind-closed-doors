@@ -129,6 +129,45 @@ const Locale = (() => {
 Экран|Screen|Pantalla|Écran|Leinwand
 Морской сундук|Sea chest|Cofre marinero|Coffre de marin|Seekiste
 Настольная лампа|Desk lamp|Lámpara de escritorio|Lampe de bureau|Schreibtischlampe
+Горшок с цветами|Flowerpot|Maceta con flores|Pot de fleurs|Blumentopf
+Приподнять крышку|Lift the lid|Levantar la tapa|Soulever le couvercle|Deckel anheben
+Перевести семафор|Change the signal|Cambiar la señal|Changer le signal|Signal umstellen
+Прожектор|Studio light|Foco de estudio|Projecteur|Scheinwerfer
+Повернуть глобус|Spin the globe|Girar el globo|Faire tourner le globe|Globus drehen
+Пробные оттиски|Proof prints|Pruebas de imprenta|Épreuves|Probedrucke
+Картотека|Card catalogue|Fichero|Fichier|Kartei
+Выдвинуть ящик {0}|Slide drawer {0}|Mover el cajón {0}|Faire coulisser le tiroir {0}|Schublade {0} verschieben
+Передвинуть подушку|Move the cushion|Mover el cojín|Déplacer le coussin|Kissen verschieben
+Стакан чая|Glass of tea|Vaso de té|Verre de thé|Teeglas
+Штормовой фонарь|Storm lantern|Farol de tormenta|Lampe-tempête|Sturmlaterne
+Спасательный круг|Life ring|Aro salvavidas|Bouée de sauvetage|Rettungsring
+Комод|Chest of drawers|Cómoda|Commode|Kommode
+Тумба под сейфом|Cabinet below the safe|Armario bajo la caja fuerte|Meuble sous le coffre|Schränkchen unter dem Tresor
+Дверца {0}|Cupboard door {0}|Puerta {0}|Porte {0}|Schranktür {0}
+Книжная полка|Bookshelf|Estantería|Étagère|Bücherregal
+Передвинуть книгу {0}|Move book {0}|Mover el libro {0}|Déplacer le livre {0}|Buch {0} verschieben
+Задвинуть ящик|Close the drawer|Cerrar el cajón|Fermer le tiroir|Schublade schließen
+Платяной шкаф|Wardrobe|Ropero|Penderie|Kleiderschrank
+Открыть шкаф|Open the wardrobe|Abrir el ropero|Ouvrir la penderie|Schrank öffnen
+Закрыть шкаф|Close the wardrobe|Cerrar el ropero|Fermer la penderie|Schrank schließen
+Подвинуть вешалку {0}|Move hanger {0}|Mover la percha {0}|Déplacer le cintre {0}|Bügel {0} verschieben
+Настенный светильник|Wall light|Aplique|Applique|Wandleuchte
+Кресло у окна|Reading chair|Sillón junto a la ventana|Fauteuil près de la fenêtre|Sessel am Fenster
+Модель парусника|Model sailboat|Velero en miniatura|Maquette de voilier|Modellsegelboot
+Лампа у окна|Window lamp|Lámpara de la ventana|Lampe de fenêtre|Fensterlampe
+Повернуть часы|Wind the clock|Dar cuerda al reloj|Remonter la pendule|Uhr aufziehen
+Открыть или закрыть ставни|Open or close the shutters|Abrir o cerrar las contraventanas|Ouvrir ou fermer les volets|Fensterläden öffnen oder schließen
+Подвесное кашпо|Hanging planter|Maceta colgante|Jardinière suspendue|Hängeampel
+Эфир|On air|Al aire|En direct|Auf Sendung
+Включить|Power on|Encender|Allumer|Ein
+Готов|Ready|Listo|Prêt|Bereit
+Диск|Disc|Disco|Disque|Scheibe
+Нет питания|No power|Sin corriente|Hors tension|Kein Strom
+Нет линзы|No lens|Falta la lente|Sans lentille|Linse fehlt
+Нет диска|No disc|Falta el disco|Sans disque|Scheibe fehlt
+Нет предохранителя|No fuse|Falta el fusible|Sans fusible|Sicherung fehlt
+Проверь настройки|Check settings|Revisar ajustes|Vérifier le réglage|Einstellung prüfen
+Свет включён|Light on|Luz encendida|Feu allumé|Licht an
 Рация|Radio|Radio|Radio|Funkgerät
 Звонок|Bell|Timbre|Sonnette|Klingel
 Стол для рассады|Potting bench|Mesa de cultivo|Table de rempotage|Pflanztisch

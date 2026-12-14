@@ -1,4 +1,5 @@
-:root{color-scheme:dark;--ink:#eae1ce;--sub:#aab9b6;--gold:#e0ba80;--line:#426260;--bg:#111e22;--sans:system-ui,-apple-system,sans-serif;--serif:Georgia,'Times New Roman',serif}
+@font-face{font-family:Onest;src:url(onest.woff2) format('woff2');font-style:normal;font-weight:100 900;font-display:swap}
+:root{color-scheme:dark;--ink:#eae1ce;--sub:#aab9b6;--gold:#e0ba80;--line:#426260;--bg:#111e22;--sans:Onest,system-ui,-apple-system,sans-serif;--serif:Onest,system-ui,sans-serif}
 *{box-sizing:border-box}
 body{margin:0;background:#0e191c;color:var(--ink);font:16px/1.5 var(--sans)}
 button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
@@ -136,3 +137,27 @@ body.greenhouse{--ink:#f3edd4;--sub:#c0c7b4;--gold:#ead39c;--bg:#1a2722}
   .game.exit-flight .top,.game.exit-flight .bottom{display:none}
   .game.exit-flight .stage{grid-row:2}
 }
+
+/* The horizon is visible at the edges, with a quiet backdrop for the miniature. */
+.game .landscape{filter:blur(5px) saturate(.76);transform:scale(1.05);opacity:.69}
+.game{overflow:hidden;background:#182331}
+body .game::after{background:linear-gradient(180deg,#0d1828c7,#15213845 25%,#10192735 60%,#0c1829e0),radial-gradient(ellipse at 50% 47%,#f0aa5824,transparent 58%)}
+.top{background:transparent;border:0}
+.top h1,.modal h2{font-weight:640;letter-spacing:-.032em;line-height:1.12;color:#fff4dc;text-shadow:0 2px 9px #11162172}
+.top h1{font-size:clamp(1.42rem,2.2vw,2.04rem)}
+.utility,.action.secondary,.item{background:#172536d9;border:1px solid #efa95640;border-radius:14px;box-shadow:0 3px 12px #0f172340,inset 0 1px #ffffff0f;color:#fff4e1;font-weight:550}
+.utility:hover,.action.secondary:hover{background:#354359;border-color:#ffc780ab}
+.utility svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round}
+#soundToggle[aria-pressed=true] .mute,#soundToggle[aria-pressed=false] .waves{display:none}
+#right svg{transform:scaleX(-1)}
+.room-controls{gap:10px}
+.room-controls .utility,.sound-toggle{border-radius:50%;width:48px;height:48px}
+.hint-wallet,.hint-toggle{color:#ffd697}
+.hint-wallet .wallet-key{color:#ffc474}
+.modal{background:linear-gradient(150deg,#2c3d4c,#182333);border-color:#b393686e;border-radius:19px}
+.action{border-radius:12px;background:#ffc785}
+.back-inspect{background:#172536ed}
+#transmission{position:absolute;z-index:2;bottom:2%;left:50%;width:max-content;max-width:min(94%,500px);margin:0;transform:translateX(-50%);border-radius:12px;padding:8px 14px;color:#ffefcf;background:#101b2af0;font:550 .9rem/1.35 var(--sans);text-align:center;pointer-events:none}
+@media(max-width:760px){.top h1{font-size:clamp(1rem,4.25vw,1.42rem)}.top{gap:9px}.top .utility{border-radius:11px}.top nav{gap:5px}}
+@media(max-width:360px){.top h1{font-size:.96rem}.top{gap:6px}.top nav{gap:3px}}
+@media(max-height:539px) and (orientation:landscape){#transmission{font-size:.79rem;max-width:100%;padding:5px 10px}.room-controls .utility,.sound-toggle{width:40px;height:40px}}

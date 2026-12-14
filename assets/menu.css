@@ -1,4 +1,5 @@
-:root{color-scheme:dark;--ink:#f3ebd6;--muted:#c0cbc7;--gold:#e4bd83;--line:#8295977d;--serif:Georgia,'Times New Roman',serif;--body:system-ui,-apple-system,sans-serif}
+@font-face{font-family:Onest;src:url(onest.woff2) format('woff2');font-style:normal;font-weight:100 900;font-display:swap}
+:root{color-scheme:dark;--ink:#f3ebd6;--muted:#c0cbc7;--gold:#e4bd83;--line:#8295977d;--serif:Onest,system-ui,sans-serif;--body:Onest,system-ui,-apple-system,sans-serif}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;color:var(--ink);background:#10232b;font:1rem/1.5 var(--body)}
@@ -125,3 +126,12 @@ button:disabled,.menu-button.primary:disabled{background:#20343b;color:#a6b0ac;b
 .case-chapter>summary{color:#ebc995}
 #caseMissingRooms{display:grid;gap:4px;padding:0 14px;list-style:none;margin:0 0 8px}
 #caseMissingRooms a{display:flex;align-items:center;min-height:44px;color:#eddfc3}
+
+.home h1,.screen h2,.splash-credit strong{font-weight:660;letter-spacing:-.046em;line-height:1.03}
+.home h1{font-size:clamp(2.5rem,7.9vw,7.6rem);color:#fff3dc}
+.credit{letter-spacing:.14em;color:#ffce91}
+.home .menu-button,.screen .back,.room-card{border-radius:14px;background:#172536e3;border-color:#caad8057;box-shadow:0 4px 16px #09172733}
+.menu-button.primary:not(:disabled){background:linear-gradient(160deg,#ffdaa1,#ecae69);color:#212936;border-color:#ffdea5}
+.menu-button:hover:not(:disabled):not(.primary){background:#334458}
+.menu-button:disabled{opacity:.55}
+@media(max-width:600px){.home h1{font-size:clamp(2.1rem,10.6vw,3.8rem)}.home-block{max-width:100%}}

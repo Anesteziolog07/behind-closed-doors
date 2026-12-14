@@ -18,3 +18,18 @@ purr.wav — Pangea1962, Jupey purring (trimmed to three seconds, level adjusted
 https://commons.wikimedia.org/wiki/File:Jupey_purring.wav
 Creative Commons Attribution-ShareAlike 4.0 International
 https://creativecommons.org/licenses/by-sa/4.0/
+
+North Bay Radio — original fictional broadcasts in Russian, English,
+German, Spanish and French. Speech synthesized locally with Piper, then
+band-limited, mixed with generated noise and normalized for this game.
+Model cards and dataset credits at https://huggingface.co/rhasspy/piper-voices/tree/main/
+ru_RU-dmitri, es_ES-davefx (CC0) https://github.com/OHF-Voice/voice-datasets
+de_DE-thorsten (CC0) https://github.com/thorstenMueller/Thorsten-Voice
+en_US-ljspeech (public domain) https://keithito.com/LJ-Speech-Dataset/
+fr_FR-siwis, based on the SIWIS French Speech Synthesis Database,
+Pierre-Edouard Honnet, Alexandros Lazaridis, Philip N. Garner, Junichi Yamagishi
+https://datashare.ed.ac.uk/handle/10283/2353
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+
+pages.wav, hanger.wav and cloth.wav — original procedural effects,
+filtered noise with short, damped contact sounds.
