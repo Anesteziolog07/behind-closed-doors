@@ -1,10 +1,6 @@
 Sound effects used under Creative Commons Zero 1.0
 https://creativecommons.org/publicdomain/zero/1.0/
 
-door.wav — soundofsong, door creak 1.wav
-https://freesound.org/people/soundofsong/sounds/647646/
-drawer.wav — mpue76, Opening drawer
-https://freesound.org/people/mpue76/sounds/541417/
 radio.wav — ReadeOnly, NOISEshort.wav
 https://freesound.org/people/ReadeOnly/sounds/47648/
 switch.wav — Kenney, Interface Sounds (switch_002)
@@ -33,3 +29,5 @@ CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
 
 pages.wav, hanger.wav and cloth.wav — original procedural effects,
 filtered noise with short, damped contact sounds.
+door.wav, door-close.wav, drawer.wav and drawer-close.wav — original
+procedural effects with filtered friction and padded wood resonance.

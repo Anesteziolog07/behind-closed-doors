@@ -1,7 +1,7 @@
 const MODEL = "";
 const MODEL_URL = "assets/room.glb";
 const COAST = "assets/coast.jpg";
-const SOUND_FILES = {"tap-a": "assets/sounds/tap-a.wav", "tap-b": "assets/sounds/tap-b.wav", "switch": "assets/sounds/switch.wav", "drawer": "assets/sounds/drawer.wav", "door": "assets/sounds/door.wav", "radio": "assets/sounds/radio.wav", "bell": "assets/sounds/bell.wav", "purr": "assets/sounds/purr.wav", "pages": "assets/sounds/pages.wav", "hanger": "assets/sounds/hanger.wav", "cloth": "assets/sounds/cloth.wav", "air-ru": "assets/sounds/air-ru.mp3", "air-ru-lit": "assets/sounds/air-ru-lit.mp3", "air-en": "assets/sounds/air-en.mp3", "air-en-lit": "assets/sounds/air-en-lit.mp3", "air-de": "assets/sounds/air-de.mp3", "air-de-lit": "assets/sounds/air-de-lit.mp3", "air-es": "assets/sounds/air-es.mp3", "air-es-lit": "assets/sounds/air-es-lit.mp3", "air-fr": "assets/sounds/air-fr.mp3", "air-fr-lit": "assets/sounds/air-fr-lit.mp3"};
+const SOUND_FILES = {"tap-a": "assets/sounds/tap-a.wav", "tap-b": "assets/sounds/tap-b.wav", "switch": "assets/sounds/switch.wav", "drawer": "assets/sounds/drawer.wav", "drawer-close": "assets/sounds/drawer-close.wav", "door": "assets/sounds/door.wav", "door-close": "assets/sounds/door-close.wav", "radio": "assets/sounds/radio.wav", "bell": "assets/sounds/bell.wav", "purr": "assets/sounds/purr.wav", "pages": "assets/sounds/pages.wav", "hanger": "assets/sounds/hanger.wav", "cloth": "assets/sounds/cloth.wav", "air-ru": "assets/sounds/air-ru.mp3", "air-ru-lit": "assets/sounds/air-ru-lit.mp3", "air-en": "assets/sounds/air-en.mp3", "air-en-lit": "assets/sounds/air-en-lit.mp3", "air-de": "assets/sounds/air-de.mp3", "air-de-lit": "assets/sounds/air-de-lit.mp3", "air-es": "assets/sounds/air-es.mp3", "air-es-lit": "assets/sounds/air-es-lit.mp3", "air-fr": "assets/sounds/air-fr.mp3", "air-fr-lit": "assets/sounds/air-fr-lit.mp3"};
 'use strict';
 
 const byId = id => document.getElementById(id);
@@ -16,6 +16,11 @@ let soundOutput;
 let soundAborts = 0;
 let nextTap = 0;
 let tapAlternate = false;
+let effectCount = 0;
+const woodSounds = new Set(['door','door-close','drawer','drawer-close']);
+const effectLevels = {'tap-a':.43,'tap-b':.43,switch:.56,bell:.44,hanger:.56,cloth:.64,pages:.52};
+let woodSequence = 0;
+let woodChannel;
 
 const soundBytes = Object.fromEntries(Object.entries(SOUND_FILES)
   .filter(([name])=>!name.startsWith('air-')||name.startsWith('air-'+Locale.current())).map(([effect,url]) => [
@@ -37,6 +42,7 @@ renderSoundToggle();
 function playEffect(effect,track=null) {
   const Audio = window.AudioContext || window.webkitAudioContext;
   if (!soundOn || !Audio) return;
+  effectCount++;
   const now = performance.now();
   if (effect === 'tap') {
     if (now < nextTap) return;
@@ -48,6 +54,7 @@ function playEffect(effect,track=null) {
     lastEffect.set(effect,now);
   }
   const version = soundAborts;
+  const wood = woodSounds.has(effect) ? ++woodSequence : 0;
   try {
     if (!soundContext) {
       soundContext = new Audio();
@@ -62,12 +69,28 @@ function playEffect(effect,track=null) {
     }
     Promise.all([resumed,decodedEffects.get(effect)]).then(([,buffer]) => {
       if (track?.cancelled || !buffer || !soundOn || version !== soundAborts || document.hidden) return;
+      if (wood && wood!==woodSequence) return;
       const player = soundContext.createBufferSource();
       if (track) track.player = player;
       player.buffer = buffer;
-      player.connect(soundOutput);
+      const level = soundContext.createGain();
+      level.gain.value = effectLevels[effect] ?? 1;
+      if (wood) {
+        if (woodChannel) {
+          // A quick reversal should not stack two contacts or cut the
+          // previous waveform at a nonzero sample.
+          const t = soundContext.currentTime;
+          woodChannel.level.gain.setTargetAtTime(0,t,.009);
+          woodChannel.player.stop(t+.046);
+        }
+        woodChannel = {player,level};
+      }
+      player.connect(level);
+      level.connect(soundOutput);
       activeEffects.add(player);
       player.onended = () => {
+        if (woodChannel?.player===player) woodChannel=null;
+        level.disconnect();
         activeEffects.delete(player);
         if(track && !track.cancelled && soundOn)track.finished?.();
       };
@@ -84,6 +107,7 @@ soundToggle.onclick = () => {
   else {
     activeEffects.forEach(player => player.stop());
     activeEffects.clear();
+    woodChannel=null;
   }
   renderSoundToggle();
   if (typeof onSoundChanged==='function') onSoundChanged();
@@ -100,10 +124,9 @@ const doorway = [2.94,1.37,-.72];
 const windowWeather = 'rain';
 const fixedInspections = ['porthole','chart','cabinet','screen','relay','exit','coastalPrint','signalNote'];
 const inspectionForeground = {
-  desk:['projector','projectorLens','projectorDisk'],
-  signalNote:['projector','projectorLens','projectorDisk'],
-  case:['cabinet','cabinetBack','lens','cat','locker','books'],
-  exit:['projector','projectorLens','projectorDisk','cat','stool','desk','drawer','disk','lamp','locker','books','armchair'],
+  relay:['shelf','radio','radioDial','radioBooks','exit','exitFrame'],
+  case:['cabinet','cabinetBack','lens','cat','locker','books','lifeRing'],
+  exit:['cat','stool','desk','drawer','disk','lamp','locker','books','armchair'],
 };
 const decorActions = {
   bell() {
@@ -135,12 +158,12 @@ const inventory = {
 };
 const inspectionSizes = {
   desk:[.91,.64], signalNote:[.162,.125], chart:[1.00,.58], porthole:[1.03,.86],
-  cabinet:[.89,.74], projector:[.56,.52], screen:[1.11,.63],
-  case:[.87,1.03], exit:[1.11,1.60], lamp:[.46,.46], radio:[.51,.36], relay:[.55,.60], coastalPrint:[.42,.33],
+  cabinet:[.89,.74], projector:[.56,.52], screen:[1.228,.818],
+  case:[.87,1.03], exit:[1.11,1.60], lamp:[.46,.46], radio:[.51,.36], relay:[.594,.874], coastalPrint:[.42,.33],
 };
-const inspectionAngles = {signalNote:.15,case:Math.PI,radio:-Math.PI/2+.065,projector:.76,relay:-Math.PI/2,porthole:0,exit:-Math.PI/2};
+const inspectionAngles = {signalNote:.15,case:Math.PI,radio:-Math.PI/2+.065,projector:.76,screen:Math.PI,relay:-Math.PI/2+.033,porthole:0,exit:-Math.PI/2};
 const inspectionElevations = {desk:12,signalNote:145,chart:2.5,porthole:3.0,cabinet:3.6,
-  projector:6.25,screen:2.6,case:6.4,exit:0,lamp:7.8,radio:2.1,relay:0,coastalPrint:0};
+  projector:6.25,screen:.62,case:6.4,exit:0,lamp:7.8,radio:2.1,relay:.62,coastalPrint:0};
 const inspectionClues = {
   chart:() => 'От открытого моря к берегу расположены бакены 2, 6 и 4.',
   cabinet:() => !game.cabinet ? 'От дальнего бакена к берегу.' : '',
@@ -158,7 +181,7 @@ const stations = {
   exit: ['Выход', [2.88,1.45,-.72], 'east', ['exit','exitFrame']],
   lamp: ['Настольная лампа', [.40,1.48,-2.07], 'north', ['lamp']],
   radio: ['Рация', [2.62,2.30,2.08], 'east', ['radio','radioDial']],
-  relay: ['Панель питания', [2.74,2.00,.69], 'east', ['relay']],
+  relay: ['Панель питания', [2.764,2.01,.69], 'east', ['relay']],
   bell: ['Звонок', [-2.76,1.23,.638], 'west', ['bell','bellPlunger']],
   cat: ['Погладить кошку', [-1.61,.25,-.51], null, ['cat']],
   coastalPrint: ['Картина с маяком',[-.55,1.76,-2.414],'north',['coastalPrint']],
@@ -296,7 +319,7 @@ function makeArt() {
     ctx.fillStyle = lit;ctx.fillRect(0,0,w,h);
     signal.forEach((i,index) => printLine(ctx,symbols[i],w*(.255+.245*index),h*.52,96,'#4d4028'));
   });
-  sign = plaque('screen',[.82,2.10,2.432],1.92,1.035,Math.PI,screenArt.texture);
+  sign = plaque('screen',[.82,2.10,2.426],1.942,1.064,Math.PI,screenArt.texture);
   if (COAST) {
     new THREE.TextureLoader().load(COAST, t => {
       t.encoding = THREE.sRGBEncoding;
@@ -353,7 +376,6 @@ let bellPressedUntil = 0;
 let catPurrUntil = 0;
 let catBody;
 let catWasPurring = false;
-const relayLamps = [];
 const doorLatches = [];
 function updateRoom() {
   paintDigits();
@@ -362,12 +384,8 @@ function updateRoom() {
   lampBulb.material.color.set(game.lampOff ? 0x887866 : 0xffe2a6);
   paintRadioScale();
   if (sign) sign.visible = game.lit;
-  if (beam) beam.visible = game.lit && wallVisible('south',angle);
-  if (glow) glow.intensity = game.lit ? 1.7 : 0;
   if (outside) outside.visible = game.won;
-  relayLamps.forEach((lamp,index) => {
-    lamp.color.set((game.relayMask & 1<<index) ? 0x7ce4bc : 0x473e2b);
-  });
+  updateRelay();
   spareFuse.visible = !game.fuseFound;
   fittedFuse.visible = game.fuseIn;
   paintPowerSwitch();
@@ -420,6 +438,7 @@ function updateModels(ease) {
   groups.projectorLens.visible = game.lensIn;
   groups.projectorDisk.visible = game.diskIn;
   beam.visible = game.lit && !inspected && !exitFlight;
+  glow.intensity = beam.visible ? 1.7 : 0;
 }
 function applyDeckTexture() {
   // Paint broad streaks in plank UV space. Mipmapping filters them at phone zoom.
@@ -522,28 +541,7 @@ function prepareStormDetails() {
   if (game.won) game.latchStage = 3;
   const brass = roomMaterial(0xb08b52,.45,.43);
   const enamel = roomMaterial(0x263e43,.22,.52);
-  const relay = roomGroup('relay');
-  relay.position.y = .30;
-  detailBox(relay,[.11,1.12,.88],enamel,[2.82,1.68,.69]);
-  detailBox(relay,[.04,1.02,.79],brass,[2.75,1.68,.69]);
-  detailBox(relay,[.035,.76,.73],enamel,[2.72,1.76,.69]);
-  const diagram = canvasTexture(384,124,(ctx,w,h) => {
-    ctx.fillStyle = '#d8bc84'; ctx.fillRect(0,0,w,h);
-    printLine(ctx,'ПАНЕЛЬ ПИТАНИЯ',w/2,25,34,'#304139');
-    printLine(ctx,'Зажги все лампы',w/2,65,28,'#304139');
-    printLine(ctx,'Соседи по кресту',w/2,104,27,'#304139');
-  });
-  plaque('relay',[2.687,1.24,.69],.75,.24,-Math.PI/2,diagram.texture);
-  for (let i=0;i<9;i++) {
-    const position = [2.695,1.99-Math.floor(i/3)*.233,.455+i%3*.235];
-    const rim = detailMesh(relay,new THREE.CylinderGeometry(.085,.085,.043,18),brass,position);
-    rim.rotation.z = Math.PI/2;
-    const material = new THREE.MeshBasicMaterial();
-    const light = detailMesh(relay,new THREE.CylinderGeometry(.054,.059,.019,18),material,
-      [2.668,position[1],position[2]]);
-    light.rotation.z = Math.PI/2;
-    relayLamps.push(material);
-  }
+  buildRelay();
   const instructions = canvasTexture(512,238,(ctx,w,h)=>{
     ctx.fillStyle = '#edd7aa';
     ctx.fillRect(0,0,w,h);
@@ -685,7 +683,7 @@ function prepareControls() {
   },() => !game.drawer);
   box('drawer','desk',[1.34,.80,-1.315],[.49,.14,.08],'Задвинуть ящик',()=>{
     game.drawer=false;
-    playEffect('drawer');
+    playEffect('drawer-close');
     update();
   },()=>game.drawer);
   box('disk','desk',[1.34,.915,-1.65],[.28,.070,.26],'Взять медный диск',() => take('disk'),
@@ -698,13 +696,7 @@ function prepareControls() {
     () => game.curtainsClosed ? 'Раздвинуть шторки' : 'Задвинуть шторки',switchCurtains);
   box('porthole','porthole',[-1.75,2.08,-2.417],[.83,.83,.03],'Посмотреть в окно',openWindowView,
     () => !game.curtainsClosed);
-  relayLamps.forEach((_,i) => box('relay','relay',[2.649,1.99-Math.floor(i/3)*.233,.455+i%3*.235],
-    [.05,.171,.171],() => t('Реле {0}',i+1),() => {
-      game.relayMask ^= relaySwitches[i];
-      game.relayTouched = true;
-      playEffect('switch');
-      update();
-    },() => game.relayMask!==allRelays));
+  bindRelay();
 
   const tabs = [1,-1].map(delta => canvasTexture(120,74,(ctx,w,h) => {
     ctx.fillStyle = '#655237';
@@ -863,11 +855,14 @@ function toggleBroadcast(){
   paintRadioScale();
   const caption=byId('transmission');
   caption.textContent=line;
-  caption.hidden=soundOn;
+  caption.hidden=soundOn||inspected!=='radio';
   // Autoplay restrictions or a failed download must never leave a silent
   // live indicator. Muted play always uses captions.
   if(soundOn)setTimeout(()=>{
-    if(broadcast===track && (!track.player || soundContext?.state!=='running'))caption.hidden=false;
+    if(broadcast===track && (!track.player || soundContext?.state!=='running')){
+      track.fallback=true;
+      caption.hidden=inspected!=='radio';
+    }
   },550);
   needsShadow=true;
 }
@@ -876,7 +871,10 @@ function onSoundChanged(){
   if(soundOn){
     endBroadcast();
     toggleBroadcast();
-  } else byId('transmission').hidden=false;
+  } else byId('transmission').hidden=inspected!=='radio';
+}
+function focusBroadcast(){
+  byId('transmission').hidden=inspected!=='radio'||!broadcast||(soundOn&&!broadcast.fallback);
 }
 function paintRadioScale(){
   const {ctx:c,w,h,texture}=radioScale;
@@ -948,7 +946,7 @@ function buildInstruments(){
 function keeperWardrobe(){
   const locker=furnishingStation('locker','Платяной шкаф','west',[-2.81,1.66,1.674],Math.PI/2,[1.15,1.42],1.2);
   interiorGestures.add('locker');
-  inspectionForeground.locker=['case','caseLid','key','projector','projectorLens','projectorDisk'];
+  inspectionForeground.locker=['case','caseLid','key'];
   const {oak,dark,brass,patina}=timber;
   const fill=finishColor(0x356260);
   block(locker,0,.074,-.187,1.51,2.025,.07,dark,.022);
@@ -975,8 +973,9 @@ function keeperWardrobe(){
   let open=false, split=-1, sliding=null;
   const doors=[],coats=[];
   function setOpen(value){
+    if(value===open)return;
     open=value;
-    playEffect('door');
+    playEffect(open?'door':'door-close');
     needsShadow=true;
   }
   // The door slab, reliefs, escutcheon and handle all share the hinge.
@@ -1125,29 +1124,6 @@ function keeperClock(){
   spool(node,0,0,.129,.03,.021,brass).rotation.x=Math.PI/2;
   furnitureReset.push(()=>{wind=0});
 }
-function harbourModel(){
-  let side=1;
-  const boat=furnishingStation('sailboat','Модель парусника','south',[.67,.961,2.151],Math.PI,[.72,.49],2,()=>{
-    side=-side;playEffect('tap-b');needsShadow=true;
-  });
-  const {dark,brass,ivory}=timber;
-  block(boat,0,-.015,0,.86,.075,.29,dark,.027);
-  const model=partGroup(boat,0,.19,0);
-  lowOval(model,[0,-.01,0],[.573,.146,.191],finishColor(0x243b52));
-  lowOval(model,[0,.037,0],[.564,.111,.186],finishColor(0xd08938));
-  spool(model,0,.387,0,.019,.78,brass);
-  for(const dir of [-1,1]){
-    const face=new THREE.Shape();
-    face.moveTo(dir*.04,.17);face.lineTo(dir*.04,dir>0?.72:.64);
-    face.quadraticCurveTo(dir*.179,.45,dir*.433,.147);face.closePath();
-    const sail=detailMesh(model,new THREE.ShapeGeometry(face),ivory,[0,0,0]);
-    sail.material=ivory.clone();sail.material.side=THREE.DoubleSide;
-  }
-  const flag=block(model,.098,.75,0,.19,.096,.018,0xa93420);
-  flag.userData.joinery=false;
-  furnishings.push(ease=>[approach(model.rotation,'y',side*.32,ease*.63),approach(flag.rotation,'y',side*.38,ease)].some(Boolean));
-  furnitureReset.push(()=>{side=1});
-}
 function buildWorkshop(){
   const {oak,dark,brass,patina}=timber;
   groups.stool.visible=false;
@@ -1171,12 +1147,10 @@ function buildWorkshop(){
   keeperClock();
   buildLibrary([-2.776,1.611,-2.011],'west',Math.PI/2,.83);
   wallLamp([-.506,2.513,-2.517],'north',0);
-  inspectionForeground.radioBooks=['projector','projectorLens','projectorDisk'];
   inspectionForeground.books=['armchair','cat','locker','case','caseLid','key'];
   inspectionForeground.cabinet=['armchair','locker','books'];
   inspectionForeground.porthole=['armchair','books'];
-  inspectionForeground.radio=['projector','projectorLens','projectorDisk'];
-  inspectionForeground.screen=['projector','projectorLens','projectorDisk'];
+  inspectionForeground.screen=['sailboat','stormLamp'];
   stations.radio[4]=['radioBooks'];
   stations.radioBooks[4]=['radio'];
   inspectionForeground.coastalPrint=['armchair','books'];
@@ -1196,28 +1170,9 @@ function buildWorkshop(){
   const south=partGroup(groups.south,.762,0,2.204,Math.PI);
   signalDrawers();
   harbourModel();
-  for(let i=0;i<5;i++){
-    const h=.208+.04*(i%3);
-    block(south,-1.243+i*.116,.95+h*.5,-.107,.11,h,.31,[0x9e5737,0x29716b,0xdbc38b][i%3],.012);
-  }
-  // An enamel storm lamp gives the screen wall a local light source.
-  const lantern=partGroup(south,1.176,.962,.012);
-  for(const y of [.03,.334])spool(lantern,0,y,0,.132,.068,brass,.107);
-  const glass=spool(lantern,0,.185,0,.088,.247,new THREE.MeshBasicMaterial({color:0xffca70,toneMapped:false}));
-  for(const s of [-1,1])spool(lantern,.104*s,.197,0,.014,.292,dark);
-  piping(lantern,[[-.1,.352,0],[0,.476,0],[.1,.352,0]],.011,brass);
-  const light=aura(lantern,[0,.19,.13],.94,1.041,0xffa036,.57);
-  const wallLight=aura(south,[1.15,1.43,-.372],2.35,2.63,0xff7f21,.432);
-  let on=true;
-  const lamp=furnishingStation('stormLamp','Штормовой фонарь','south',[-.414,1.151,2.192],Math.PI,[.4,.4],1,()=>{
-    on=!on;playEffect('switch');needsShadow=true;
-  });
-  lamp.attach(lantern);
-  furnishings.push(ease=>{
-    glass.material.color.set(on?0xffca70:0x372d24);
-    return [approach(light.material,'opacity',on?.57:0,ease),approach(wallLight.material,'opacity',on?.42:0,ease)].some(Boolean);
-  });
-  furnitureReset.push(()=>{on=true});
+  logBooks(south);
+  stormLantern();
+  coastalScreen();
   const desk=groups.desk;
   block(desk,1.276,1.116,-1.902,1.449,.005,.722,0x225256,.002);
   for(const x of [.28,2.421])for(const y of [.177,.922])
@@ -1234,7 +1189,15 @@ function buildWorkshop(){
     approach(windowGlow.material,'opacity',game.curtainsClosed?0:.42,ease)
   ].some(Boolean));
   wovenCarpet(groups.floor,.293,.061,.192,2.996,2.143,['#963928','#203e46','#ecc280','#b46d3b']);
-  shadowAt(groups.floor,.96,.067,.16,1.42,1.118,.74);
+  const shade=shadowAt(groups.projector,.96,.067,.16,1.22,1.05,.48);
+  furnishings.push(()=>{shade.visible=!orbitingObject});
+  // Free-standing objects and their contact shadows leave the sightline
+  // together for every wall close-up, including future additions.
+  for(const [id,station] of Object.entries(stations)){
+    if(station[2]&&!decorActions[id])
+      (inspectionForeground[id]??=[]).push('tea',...stations.projector[3]);
+  }
+  inspectionForeground.projector=['tea'];
   shadowAt(groups.north,1.352,.027,-1.955,3.452,1.655);
   shadowAt(groups.west,-2.711,.027,-.245,1.652,4.421);
   shadowAt(groups.south,-1.795,.028,1.946,2.336,1.493);
@@ -1282,8 +1245,6 @@ function workshopDetails(){
   block(tray,0,.071,-.185,.316,.025,.201,0xf5c992,.009).rotation.y=-.19;
   furnishings.push(ease=>approach(tray.rotation,'y',served?1.927:0,ease*.71));
   furnitureReset.push(()=>{served=false});
-  for(const id of ['case','cabinet','locker','desk','signalNote','projector','relay','exit','radio','lamp'])
-    (inspectionForeground[id]??=[]).push('tea');
 
   const rack=partGroup(groups.east,2.961,0,-2.059,-Math.PI/2);
   block(rack,0,2.126,0,.918,.185,.126,oak,.031);
@@ -1324,7 +1285,7 @@ function cupboardBelowSafe(){
   interiorGestures.add('cupboard');
   stations.cupboard[4]=['cabinet'];
   stations.cabinet[4]=['cupboard'];
-  inspectionForeground.cupboard=['armchair','cat','locker','books','tea','projector','projectorDisk','projectorLens'];
+  inspectionForeground.cupboard=['armchair','cat','locker','books'];
   block(unit,0,0,-.262,1.628,.937,.054,dark);
   for(const y of [-.434,-.01,.439])block(unit,0,y,0,1.66,.081,.529,oak);
   for(const [index,s] of [-1,1].entries()){
@@ -1335,7 +1296,10 @@ function cupboardBelowSafe(){
     block(door,0,0,.038,.61,.702,.019,0x396762,.008);
     spool(door,-s*.279,.076,.09,.047,.061,brass).rotation.x=Math.PI/2;
     let open=false;
-    const set=value=>{open=value;playEffect('door');needsShadow=true};
+    const set=value=>{
+      if(value===open)return;
+      open=value;playEffect(open?'door':'door-close');needsShadow=true;
+    };
     const handle=bindControl(pivot,'cupboard',()=>t('Дверца {0}',index+1),()=>set(!open));
     handle.slide=dx=>set(s*dx>0);
     furnishings.push(ease=>approach(pivot.rotation,'y',open?s*1.77:0,ease));
@@ -1348,30 +1312,561 @@ function cupboardBelowSafe(){
     block(unit,x,.188,.107,.115,.077,.017,0xefd199);
   }
 }
-function signalDrawers(){
-  const {oak,dark,patina,brass}=timber;
-  const bank=furnishingStation('dresser','Комод','south',[.762,.498,2.204],Math.PI,[1.692,.809],8.3);
-  stations.dresser[4]=['screen','sailboat','stormLamp'];
-  inspectionForeground.dresser=['tea','projector','projectorDisk','projectorLens','cat'];
-  interiorGestures.add('dresser');
-  block(bank,0,0,-.307,2.946,.806,.055,dark);
-  block(bank,0,-.39,0,2.94,.101,.686,dark);
-  for(const x of [-1.437,-.475,.475,1.437])block(bank,x,-.011,0,.048,.748,.685,dark);
-  let current=-1;
-  for(let i=0;i<6;i++){
-    const drawer=partGroup(bank,(i%3-1)*.949,i<3?.163:-.206,0);
-    block(drawer,0,0,.361,.897,.31,.053,patina,.017);
-    block(drawer,0,0,.404,.22,.036,.049,brass,.009);
-    block(drawer,0,-.122,.052,.879,.052,.572,oak);
-    for(const s of [-1,1])block(drawer,s*.416,0,.052,.048,.249,.556,oak);
-    block(drawer,0,-.066,.093,.541,.067,.351,i%2?0xead6ac:0x81442e,.008).rotation.y=i*.023;
-    for(let j=0;j<3;j++)block(drawer,-.058,-.024,j*.049+.08,.319-j*.04,.008,.009,0x4c4236);
-    const move=value=>{current=value;playEffect('drawer');needsShadow=true};
-    const control=bindControl(drawer,'dresser',()=>t('Выдвинуть ящик {0}',i+1),()=>move(current===i?-1:i));
-    control.slide=(dx,dy)=>move(dy>0?i:-1);
-    furnishings.push(ease=>approach(drawer.position,'z',current===i?.453:0,ease));
+
+// North Bay relay board. Place the physical buttons and their touch targets
+// from the same centres. All coordinates here are local to the panel.
+const relayLamps=[];
+const relayCentres=Array.from({length:9},(_,i)=>[(i%3-1)*.274,.307-Math.floor(i/3)*.272]);
+let pressedRelay=-1,releaseRelay=0;
+function boardFinish(c,w,h,top,bottom,grain){
+  const g=c.createLinearGradient(0,0,w*.35,h);
+  g.addColorStop(0,top);g.addColorStop(1,bottom);
+  c.fillStyle=g;c.fillRect(0,0,w,h);
+  let seed=37;
+  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  for(let i=0;i<w*h*.055;i++){
+    c.fillStyle=rand()<.5?'#120c0926':'#fff3cf17';
+    c.fillRect(rand()*w,rand()*h,1+rand()*grain,1);
   }
-  furnitureReset.push(()=>{current=-1});
+}
+function relayDial(on){
+  return canvasTexture(384,384,c=>{
+    c.translate(192,192);
+    const disc=(r,fill)=>{
+      c.fillStyle=fill;c.beginPath();c.arc(0,0,r,0,tau);c.fill();
+    };
+    const gradient=(g,colors)=>{
+      colors.forEach((v,i)=>g.addColorStop(i/(colors.length-1),v));return g;
+    };
+    // A rolled metal rim, a recessed gasket and an opal glass lens. Use
+    // different reflections on the inner and outer lips of the casting.
+    const metal=(flip,colors)=>gradient(c.createLinearGradient(-115*flip,-152*flip,115*flip,152*flip),colors);
+    disc(191,metal(1,['#fff1c4','#d09243','#8f5121','#734022','#ffd990']));
+    disc(179,metal(-1,['#f9c978','#754325','#e7b66e','#fff1c1','#bd772c','#69351c']));
+    for(let i=0;i<60;i++){
+      c.rotate(tau/60);
+      c.fillStyle=i%5?'#4a291b7a':'#502611cf';c.fillRect(-1,-178,2,i%5?7:13);
+    }
+    disc(162,'#452418');
+    disc(158,metal(-1,['#f6c889','#b17032','#5b381d','#24181a']));
+    disc(146,'#080f14');
+    disc(136,gradient(c.createRadialGradient(0,14,9,0,0,137),on?
+      ['#fffbd0','#ffed82','#ffc03a','#ff9417','#d54e0b','#682313']:
+      ['#26383a','#172c32','#0e252a','#061419','#13292f','#597779']));
+    // Ribbed Fresnel glass with an internal contact bridge.
+    c.lineWidth=2;
+    for(const r of [90,100,110,120,128]){
+      c.strokeStyle=on?'#fff39d77':'#81dbdf22';
+      c.beginPath();c.arc(0,0,r,0,tau);c.stroke();
+    }
+    for(const s of [-1,1]){
+      c.lineWidth=6;c.strokeStyle=on?'#9c481c6b':'#080f17b3';
+      c.beginPath();c.moveTo(s*37,9);c.lineTo(s*49,81);c.stroke();
+    }
+    c.lineCap='round';
+    c.strokeStyle=on?'#fffef1':'#5e716b';c.lineWidth=on?11:5;
+    c.shadowBlur=on?25:0;c.shadowColor='#fffac0';
+    c.beginPath();c.moveTo(-38,6);c.quadraticCurveTo(-19,-20,0,3);c.quadraticCurveTo(19,-20,38,6);c.stroke();c.shadowBlur=0;
+    const sheen=c.createLinearGradient(0,-125,0,-13);
+    sheen.addColorStop(0,on?'#ffffffba':'#d0efeca0');sheen.addColorStop(1,'#fffaef00');
+    c.fillStyle=sheen;c.beginPath();c.ellipse(-11,-68,97,51,-.175,0,tau);c.fill();
+    c.strokeStyle=on?'#ffffcc':'#d9efedcc';c.lineWidth=8;
+    c.beginPath();c.arc(-6,-5,111,3.8,4.40);c.stroke();
+    c.lineWidth=5;c.strokeStyle=on?'#ffcd72':'#89bbb8a0';
+    c.beginPath();c.arc(0,0,121,.61,1.53);c.stroke();
+    c.fillStyle='#fffee5bd';c.beginPath();c.arc(-86,-61,9,0,tau);c.fill();
+  }).texture;
+}
+function relayFace(){
+  return canvasTexture(1024,1416,(c,w,h)=>{
+    boardFinish(c,w,h,'#25454a','#061923',4);
+    const band=c.createLinearGradient(0,0,w,0);
+    for(const [p,v] of [[0,'#97602f'],[.27,'#edc486'],[.63,'#ffdfa1'],[1,'#a9763e']])band.addColorStop(p,v);
+    c.strokeStyle=band;c.lineWidth=3;
+    c.strokeRect(17,17,w-34,h-34);
+    c.lineWidth=1;c.strokeRect(25,25,w-50,h-50);
+    // Name engraved in the enamel, in the chosen game language.
+    c.fillStyle=band;
+    for(const x of [70,w-143]){
+      c.fillRect(x,108,73,4);c.fillRect(x+10,122,53,2);
+    }
+    printLine(c,'ПАНЕЛЬ ПИТАНИЯ',w/2,115,69,'#ffe0ab',675);
+    c.fillStyle=band;c.fillRect(60,189,w-120,3);
+    c.fillStyle='#00060b';c.fillRect(60,192,w-120,6);
+    c.save();c.translate(w/2,h/2);c.scale(w/.89,-h/1.23);
+    for(const [x,y] of relayCentres){
+      // Inlaid traces convey which neighbours change with each switch.
+      for(const [dx,dy] of [[.274,0],[0,-.272]]){
+        if(x+dx>.28||y+dy<-.25)continue;
+        c.strokeStyle='#041420';c.lineWidth=.014;c.beginPath();c.moveTo(x,y);c.lineTo(x+dx,y+dy);c.stroke();
+        c.strokeStyle='#bf8544';c.lineWidth=.004;c.stroke();
+        c.fillStyle='#efbe75';c.beginPath();c.arc(x+dx*.5,y+dy*.5,.007,0,tau);c.fill();
+      }
+      const shade=c.createRadialGradient(x,y-.009,.048,x,y-.009,.134);
+      shade.addColorStop(0,'#00050b');shade.addColorStop(.71,'#00070cba');shade.addColorStop(1,'#01070b00');
+      c.fillStyle=shade;c.fillRect(x-.135,y-.145,.27,.27);
+    }
+    c.restore();
+  }).texture;
+}
+function relayLegend(){
+  return canvasTexture(944,192,(c,w,h)=>{
+    boardFinish(c,w,h,'#ffe2a1','#b07c45',13);
+    c.strokeStyle='#5e3827';c.lineWidth=3;c.strokeRect(10,10,w-20,h-20);
+    const ink='#222b28';
+    printLine(c,'Зажги все лампы',551,70,62,ink,681);
+    printLine(c,'Меняются и соседние',551,135,47,'#38241c',683);
+    c.fillStyle='#966338';c.fillRect(183,34,3,124);
+    for(let i=0;i<9;i++){
+      const x=99+(i%3-1)*42,y=96+(Math.floor(i/3)-1)*42;
+      c.beginPath();c.arc(x,y,15,0,tau);
+      c.strokeStyle='#5c371e';c.lineWidth=3;c.stroke();
+      c.fillStyle=i===4?'#fffadc':i%2?'#2e423e':'#ffeba747';c.fill();
+      if(i===4){c.fillStyle='#2e423e';c.beginPath();c.arc(x,y,7,0,tau);c.fill()}
+    }
+  }).texture;
+}
+function buildRelay(){
+  const board=roomGroup('relay');
+  board.position.set(2.946,1.952,.69);
+  board.rotation.y=-Math.PI/2;
+  const brass=roomMaterial(0xd7a45e,.46,.32), black=roomMaterial(0x101c21,.26,.4);
+  const wood=roomMaterial(0x76412a,.09,.63);
+  const enamel=roomMaterial(0x1b4146,.27,.31);
+  // The door is cut away on the inspection camera. Keep the reveal of the
+  // wall continuous right up to the edge of the viewport.
+  const plaster=canvasTexture(1536,896,(c,w,h)=>{
+    boardFinish(c,w,h,'#52756c','#284843',3);
+    for(let i=0;i<24;i++){
+      c.fillStyle='#061d2338';c.fillRect(31+i*64,0,3,h);
+      c.fillStyle='#dfdeb723';c.fillRect(34+i*64,0,2,h);
+    }
+    c.shadowBlur=28;c.shadowColor='#081619';c.fillStyle='#142925';
+    c.fillRect(w/2-176,171,352,483);
+  }).texture;
+  const cladding=detailPlane(board,0,-.106,-.101,4.29,2.52,plaster);
+  cladding.material.transparent=false;cladding.material.depthWrite=true;
+  furnishings.push(()=>{
+    cladding.visible=inspected==='relay';
+    // Leave space for Back above the surround even with a full inventory.
+    focusPositions.relay.y=2.01+(sceneWidth<=360 && sceneHeight<420 ? .063 : 0);
+    return false;
+  });
+  // Mounting panel, brass cable glands and paired cloth-covered leads.
+  block(board,0,0,-.064,1.028,1.406,.165,wood,.049);
+  block(board,0,0,.019,.976,1.34,.054,brass,.036);
+  block(board,0,0,.071,.955,1.317,.098,enamel,.041);
+  block(board,0,0,.12,.903,1.246,.017,black,.008);
+  for(const s of [-1,1]){
+    spool(board,s*.132,-1.03,-.076,.023,.8,black);
+    for(const y of [-.725,-.781,-1.002,-1.293])spool(board,s*.132,y,-.076,.04,.05,brass);
+    spool(board,s*.132,.872,-.076,.019,.39,black);
+    spool(board,s*.132,.732,-.076,.033,.075,brass);
+  }
+  const face=detailPlane(board,0,0,.13,.89,1.23,relayFace(),0,true);
+  face.material.toneMapped=false;
+  for(const s of [-1,1])for(const v of [-1,1]){
+    const x=s*.412,y=v*.58;
+    spool(board,x,y,.134,.023,.018,brass).rotation.x=Math.PI/2;
+    block(board,x,y,.144,.032,.005,.003,0x522f1a).rotation.z=s*.62+v*.31;
+  }
+  block(board,0,-.465,.14,.778,.173,.027,black,.012);
+  const label=detailPlane(board,0,-.465,.155,.765,.155,relayLegend(),0,true);
+  label.material.toneMapped=false;
+  const lenses=[false,true].map(on=>new THREE.MeshBasicMaterial({map:relayDial(on),transparent:true,
+      toneMapped:false,depthWrite:false}));
+  for(const [i,[x,y]] of relayCentres.entries()){
+    spool(board,x,y,.146,.11,.032,black,.103).rotation.x=Math.PI/2;
+    const key=partGroup(board,x,y,.166);
+    const collar=spool(key,0,0,0,.101,.038,brass,.096);
+    collar.rotation.x=Math.PI/2;
+    const lens=new THREE.Mesh(new THREE.PlaneGeometry(.196,.196),lenses[0]);
+    key.add(lens);lens.position.z=.02;lens.userData.ignoreHit=true;
+    const halo=aura(key,[0,0,.024],.344,.344,0xff920e,0);
+    const lamp={key,halo,lens,lenses};
+    relayLamps.push(lamp);
+    furnishings.push((ease,time)=>{
+      const pressed=pressedRelay===i && time<releaseRelay;
+      const travel=approach(key.position,'z',pressed?.151:.166,ease);
+      const change=approach(halo.material,'opacity',lamp.on?.29:0,ease);
+      return pressed||travel||change;
+    });
+  }
+}
+function bindRelay(){
+  relayCentres.forEach(([x,y],i)=>controlBox('relay','relay',[x,y,.18],[.228,.228,.048],
+    ()=>t('Реле {0}',i+1),()=>{
+      pressedRelay=i;releaseRelay=performance.now()+145;
+      game.relayMask^=relaySwitches[i];
+      game.relayTouched=true;
+      playEffect('switch');
+      update();
+    },()=>game.relayMask!==allRelays));
+}
+function updateRelay(){
+  relayLamps.forEach((lamp,index)=>{
+    lamp.on=Boolean(game.relayMask & 1<<index);
+    lamp.lens.material=lamp.lenses[Number(lamp.on)];
+  });
+}
+
+// The south wall of the lighthouse. The chest, scale model and lantern share
+// one horizontal datum. Keep the hardware attached to its moving parent.
+const cabinetTop=.962;
+function walnut(){
+  const grain=canvasTexture(768,192,(c,w,h)=>{
+    boardFinish(c,w,h,'#b57644','#803e27',17);
+    for(let i=0;i<320;i++){
+      const y=i*.64, bend=Math.sin(i*.065);
+      c.strokeStyle=['#49201529','#ffc59326','#48170826'][i%3];
+      c.lineWidth=.5+(i%4)*.37;
+      c.beginPath();c.moveTo(0,y);
+      c.bezierCurveTo(340,y+bend*13,424,y-12,551,y+bend*5);
+      c.quadraticCurveTo(680,y+4,768,y-4);c.stroke();
+    }
+  }).texture;
+  return new THREE.MeshStandardMaterial({map:grain,roughness:.48});
+}
+function chestContents(drawer,i){
+  const {brass,ivory,dark}=timber;
+  const stack=partGroup(drawer,0,-.088,.057,(i-2)*.026);
+  if(i===0||i===5){
+    // Chart rolls with a red cloth binding and hollow ends.
+    for(let n=0;n<3;n++){
+      const z=-.126+n*.135;
+      spool(stack,.021*n,0,z,.06,.669-n*.051,ivory).rotation.z=Math.PI/2;
+      for(const x of [-.123,.133])spool(stack,x,0,z,.063,.029,i?0x234450:0xa43c20).rotation.z=Math.PI/2;
+    }
+  }else if(i===2){
+    for(let n=0;n<4;n++){
+      const pencil=partGroup(stack,-.145+n*.111,-.024,0,.07*n);
+      spool(pencil,0,0,0,.031,.351,[0x12313a,0xd18c2d,0x904832,0x2d605c][n]).rotation.x=Math.PI/2;
+      spool(pencil,0,0,.214,.032,.079,ivory,.001).rotation.x=Math.PI/2;
+      spool(pencil,0,0,-.182,.032,.056,brass).rotation.x=Math.PI/2;
+    }
+  }else{
+    block(stack,0,-.022,0,.57,.082,.362,i===3?0x517674:0xaa8452,.009);
+    block(stack,0,.036,0,.549,.036,.342,0xffe2a4,.005);
+    if(i===1){
+      for(const s of [-1,1])block(stack,s*.121,.057,-.074,.304,.004,.008,0x986039).rotation.y=s*.60;
+      spool(stack,0,.065,.016,.051,.021,0x93221c);
+      spool(stack,0,.078,.016,.026,.008,0xbe502b);
+    }else{
+      for(let j=0;j<4;j++)block(stack,-.044,.056,j*.056-.085,.373-j*.039,.004,.009,dark);
+      block(stack,.163,.06,0,.031,.01,.367,0x943d2a);
+    }
+  }
+}
+function signalDrawers(){
+  const {dark,brass}=timber,wood=walnut();
+  const bank=furnishingStation('dresser','Комод','south',[.762,.498,2.204],Math.PI,[1.633,.885],5.48);
+  focusPositions.dresser.y=.867;
+  stations.dresser[4]=['screen','sailboat','stormLamp'];
+  inspectionForeground.dresser=['cat'];
+  interiorGestures.add('dresser');
+  const top=cabinetTop-bank.position.y;
+  // A continuous overhanging top, dividers and horizontal dust rails close
+  // all six openings. Only a narrow reveal remains around each inset front.
+  block(bank,0,0,-.313,2.936,.759,.044,dark);
+  block(bank,0,top-.045,0,3.031,.09,.826,wood,.023);
+  block(bank,0,top-.095,.009,2.994,.026,.779,brass,.012);
+  block(bank,0,.34,0,2.966,.047,.769,dark,.009);
+  block(bank,0,-.37,0,2.981,.087,.786,wood,.014);
+  block(bank,0,-.407,.026,2.914,.037,.708,dark,.01);
+  for(const s of [-1,1]){
+    for(const z of [-.208,.224])block(bank,s*1.307,-.438,z,.196,.083,.192,dark,.023);
+    block(bank,s*1.443,-.008,.014,.078,.688,.725,wood,.009);
+    block(bank,s*1.443,-.008,.384,.02,.608,.019,brass,.006);
+    block(bank,s*.471,-.006,.017,.041,.67,.709,dark);
+    for(const y of [.288,-.273]){
+      block(bank,s*1.443,y,.391,.095,.082,.014,brass,.007);
+      spool(bank,s*1.443,y,.404,.013,.014,0x68401e).rotation.x=Math.PI/2;
+    }
+  }
+  block(bank,0,-.005,.023,2.887,.034,.707,dark);
+  const panels=canvasTexture(512,145,(c,w,h)=>{
+    boardFinish(c,w,h,'#31605b','#103137',12);
+    c.strokeStyle='#071d21';c.lineWidth=7;c.strokeRect(9,9,w-18,h-18);
+    c.strokeStyle='#cbab6b';c.lineWidth=2;c.strokeRect(17,17,w-34,h-34);
+    for(const x of [36,w-36])for(const y of [36,h-36]){
+      c.fillStyle='#be9b60';c.beginPath();c.arc(x,y,5,0,tau);c.fill();
+    }
+  }).texture;
+  const trays=[];
+  for(let i=0;i<6;i++){
+    const drawer=partGroup(bank,(i%3-1)*.942,i<3?.163:-.173);
+    block(drawer,0,-.128,.036,.872,.043,.584,0xa36b3a);
+    block(drawer,0,-.013,-.238,.871,.224,.036,0x814125);
+    for(const s of [-1,1])block(drawer,s*.413,-.01,.039,.043,.24,.561,0xa66235);
+    chestContents(drawer,i);
+    block(drawer,0,0,.352,.889,.298,.06,0x133538,.014);
+    detailPlane(drawer,0,0,.383,.881,.28,panels,0,true);
+    // Recessed plate and a bent metal bail with two round attachment points.
+    block(drawer,0,.011,.395,.298,.112,.025,0x84532e,.012);
+    block(drawer,0,.011,.409,.263,.083,.013,0x261d16,.005);
+    for(const s of [-1,1])spool(drawer,s*.118,.027,.425,.034,.047,brass).rotation.x=Math.PI/2;
+    piping(drawer,[[-.118,.028,.452],[-.111,-.011,.477],[-.081,-.027,.49],[.081,-.027,.49],[.111,-.011,.477],[.118,.028,.452]],.018,brass);
+    trays.push(drawer);
+  }
+  const travel=.55;
+  slidingDrawers('dresser',trays,travel);
+  furnishings.push(()=>{
+    // Lift the view as the drawer clears the top rail.
+    const pull=Math.max(...trays.map(d=>d.position.z))/travel;
+    inspectionElevations.dresser=5.48+5.4*pull;
+    focusPositions.dresser.y=.867-.164*pull;
+    return false;
+  });
+}
+function logBooks(parent){
+  const {brass,dark}=timber;
+  const holder=partGroup(parent,-1.082,cabinetTop,-.063);
+  for(const [i,h] of [.364,.404,.334,.42,.377].entries()){
+    const book=partGroup(holder,-.251+i*.121,h/2+.002,0);
+    const color=[0x812d26,0x264f51,0xc3894b,0x152f46,0x663431][i];
+    block(book,0,0,0,.092,h-.02,.241,0xd3ac70);
+    for(const s of [-1,1])block(book,s*.052,0,0,.012,h,.269,color);
+    block(book,0,0,.123,.114,h,.038,color,.012);
+    for(const y of [-h/2+.048,-h/2+.071,h/2-.052])block(book,0,y,.145,.096,.008,.005,0xdfb66f);
+    block(book,0,.035,.145,.076,.067,.006,i===2?dark:0xd9ab61);
+  }
+  for(const x of [-.338,.325]){
+    block(holder,x,.115,0,.029,.228,.292,dark,.01);
+    spool(holder,x,.237,0,.023,.264,brass).rotation.x=Math.PI/2;
+  }
+}
+function harbourModel(){
+  let side=1;
+  const boat=furnishingStation('sailboat','Модель парусника','south',[.717,cabinetTop+.405,2.184],Math.PI,[.72,.62],2,()=>{
+    side=-side;playEffect('cloth');needsShadow=true;
+  });
+  const {dark,brass}=timber;
+  const base=partGroup(boat,0,-.405,0);
+  shadowAt(base,0,.003,0,1.63,.65,.51);
+  block(base,0,.031,0,.949,.057,.342,dark,.018);
+  block(base,0,.061,0,.903,.012,.31,brass);
+  block(base,0,.083,0,.89,.036,.302,0x522d22,.014);
+  const model=partGroup(base);
+  for(const x of [-.244,.238]){
+    spool(model,x,.108,0,.059,.026,brass,.036);
+    spool(model,x,.163,0,.026,.097,brass,.02);
+    spool(model,x,.193,0,.039,.037,dark,.067);
+  }
+  // Loft the hull between the transom and the raked stem, then close each
+  // coloured strake over the keel. A thin boot stripe follows the waterline.
+  const stations=[
+    [-.563,.089,.055],[-.472,.121,.023],[-.313,.154,.005],[-.12,.166,0],
+    [.09,.158,.001],[.288,.126,.012],[.438,.074,.034],[.532,.035,.057],[.608,0,.092],
+  ];
+  const rings=[
+    [.16,.72,0],[.202,.798,.43],[.244,.894,.794],[.267,.925,.904],
+    [.283,.951,.928],[.349,.99,.994],[.368,1,1],[.384,1.005,1.022],
+  ];
+  const hullPoint=([x,b,l],[y,k,v],s)=>[x*k,y+l,s*b*v];
+  function strip(a,b,mat){
+    const vertices=[],indices=[];
+    a.forEach((v,i)=>{
+      vertices.push(...v,...b[i]);
+      const n=i*2;
+      if(i)indices.push(n-2,n-1,n,n-1,n+1,n);
+    });
+    const geo=new THREE.BufferGeometry();
+    geo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+    geo.setIndex(indices);geo.computeVertexNormals();
+    fixedDetail(model,geo,mat,0,0,0);
+  }
+  const edge=(r,s)=>stations.map(p=>hullPoint(p,r,s));
+  const colors=[0x752a1a,0x9c3821,0x182b46,0xffdb94,0x113044,0xf4d6a1,0x814729];
+  for(let i=0;i<rings.length-1;i++){
+    const a=rings[i],b=rings[i+1];
+    strip(edge(b,1),edge(a,1),colors[i]);
+    strip(edge(a,-1),edge(b,-1),colors[i]);
+    strip([hullPoint(stations[0],a,-1),hullPoint(stations[0],a,1)],
+      [hullPoint(stations[0],b,-1),hullPoint(stations[0],b,1)],colors[i]);
+  }
+  strip(edge(rings[7],-1),edge(rings[7],1),0xbc7843);
+  const rope=finishColor(0x563923);
+  for(const s of [-1,1]){
+    piping(model,edge(rings[7],s),.009,brass);
+    for(const [x,z] of [[-.277,.157],[-.132,.165],[.013,.16],[.158,.147]]){
+      spool(model,x,.318,s*z,.021,.015,0xe5ae5d).rotation.x=Math.PI/2;
+      spool(model,x,.318,s*(z+.009),.012,.013,0x09191e).rotation.x=Math.PI/2;
+    }
+  }
+  block(model,-.193,.423,0,.276,.079,.184,0xf2d092,.014);
+  block(model,-.193,.47,0,.303,.025,.209,0x64371f,.01);
+  for(const s of [-1,1])for(let i=0;i<3;i++)block(model,-.266+i*.075,.429,s*.093,.046,.039,.01,0x243b43);
+  const spar=finishColor(0x925329);
+  const line=(a,b,r,m)=>piping(model,[a,b],r,m);
+  const mast=-.041;
+  spool(model,mast,.792,0,.019,.841,spar,.011);
+  spool(model,mast,1.216,0,.021,.031,brass);
+  line([-.48,.483,0],[mast,.512,0],.014,spar);
+  line([mast,1.092,0],[-.343,.965,0],.012,spar);
+  line([.42,.42,0],[.693,.506,0],.012,spar);
+  for(const p of [[-.547,.441,0],[.661,.499,0],[-.176,.398,.156],[-.176,.398,-.156]])
+    line([mast,1.161,0],p,.0043,rope);
+  const linen=canvasTexture(384,512,(c,w,h)=>{
+    boardFinish(c,w,h,'#fff9d8','#e6bf82',11);
+    for(let i=1;i<6;i++){
+      c.fillStyle='#956c3c6b';c.fillRect(0,i*h/6,w,2);
+      c.fillStyle='#fff9da93';c.fillRect(0,i*h/6+2,w,2);
+    }
+    c.strokeStyle='#a07137aa';c.lineWidth=7;c.strokeRect(4,4,w-8,h-8);
+    c.fillStyle='#b03722';c.fillRect(0,h-50,w,13);
+    c.fillStyle='#be702c';c.fillRect(0,h-33,w,5);
+  }).texture;
+  const canvasSail=new THREE.MeshStandardMaterial({map:linen,side:THREE.DoubleSide,roughness:.89,emissive:0x160f05});
+  // Sewn panels billow outward between the fixed corners.
+  function sail(a,b,d,e,bulge){
+    const fabric=new THREE.PlaneGeometry(1,1,12,12);
+    const {position,uv}=fabric.attributes;
+    for(let i=0;i<position.count;i++){
+      const u=uv.getX(i),v=uv.getY(i);
+      const blend=k=>(a[k]*(1-u)+b[k]*u)*(1-v)+(d[k]*(1-u)+e[k]*u)*v;
+      position.setXYZ(i,blend(0),blend(1),bulge*Math.sin(u*Math.PI)*Math.sin(v*Math.PI));
+    }
+    fabric.computeVertexNormals();
+    detailMesh(model,fabric,canvasSail,[0,0,0]);
+  }
+  sail([-.47,.506],[-.067,.532],[-.34,.946],[-.064,1.064],.062);
+  sail([-.014,.508],[.589,.496],[-.017,1.108],[-.013,1.108],.077);
+  const flag=new THREE.Shape();
+  flag.moveTo(0,0);flag.quadraticCurveTo(-.09,.027,-.182,-.006);flag.lineTo(-.131,-.036);
+  flag.lineTo(-.189,-.085);flag.quadraticCurveTo(-.093,-.054,0,-.083);flag.closePath();
+  const red=roomMaterial(0xc53222);red.side=THREE.DoubleSide;
+  const pennant=detailMesh(model,new THREE.ShapeGeometry(flag),red,[mast,1.203,0]);
+  furnishings.push(ease=>[approach(model.rotation,'y',side*.183,ease*.56),
+    approach(pennant.rotation,'y',side*.39,ease)].some(Boolean));
+  furnitureReset.push(()=>{side=1});
+}
+function stormLantern(){
+  let on=true;
+  const lamp=furnishingStation('stormLamp','Штормовой фонарь','south',[-.414,cabinetTop+.277,2.185],Math.PI,[.4,.4],1,()=>{
+    on=!on;playEffect('switch');needsShadow=true;
+  });
+  const base=partGroup(lamp,0,-.277,0);
+  const {brass}=timber;
+  const bronze=roomMaterial(0x86502c,.35,.47),iron=roomMaterial(0x213335,.26,.4);
+  function lathe(profile,material){
+    const geometry=new THREE.LatheGeometry(profile.map(p=>new THREE.Vector2(...p)),32);
+    return detailMesh(base,geometry,material,[0,0,0]);
+  }
+  shadowAt(base,0,.002,0,.59,.56,.67);
+  lathe([[0,0],[.15,0],[.15,.027],[.128,.045],[.125,.077],[.092,.106],[0,.106]],iron);
+  lathe([[.073,.328],[.147,.345],[.147,.363],[.115,.376],[.086,.418],[.065,.42],[.065,.474],[0,.474]],iron);
+  for(const [r,y] of [[.151,.025],[.124,.08],[.1,.105],[.145,.355],[.086,.417],[.068,.469]])
+    spool(base,0,y,0,r,.014,brass);
+  for(const s of [-1,1]){
+    piping(base,[[s*.108,.07,0],[s*.165,.119,0],[s*.167,.344,0],[s*.111,.401,0],[s*.078,.43,0]],.016,bronze);
+    spool(base,s*.148,.362,.008,.027,.039,brass).rotation.x=Math.PI/2;
+    piping(base,[[-.12,.098,s*.02],[0,.205,s*.114],[.12,.337,s*.03]],.006,bronze);
+    piping(base,[[.12,.098,s*.02],[0,.205,s*.114],[-.12,.337,s*.03]],.006,bronze);
+  }
+  piping(base,[[-.155,.363,0],[-.16,.532,-.018],[-.107,.606,-.015],[0,.63,0],[.107,.606,0],[.16,.532,0],[.155,.363,0]],.009,bronze);
+  const glassMap=canvasTexture(128,192,(c,w,h)=>{
+    const g=c.createLinearGradient(0,0,0,h);
+    for(const [p,col] of [[0,'#974014'],[.19,'#ffb22f'],[.48,'#ffe898'],[.7,'#fffada'],[1,'#fb8414']])g.addColorStop(p,col);
+    c.fillStyle=g;c.fillRect(0,0,w,h);
+    c.fillStyle='#fffcde70';for(let i=0;i<16;i++)c.fillRect(8*i,14,2,h-30);
+  }).texture;
+  const glass=lathe([[.071,.098],[.105,.141],[.113,.188],[.104,.227],[.073,.317],[.076,.35]],
+    new THREE.MeshBasicMaterial({map:glassMap,toneMapped:false}));
+  // Illuminate the solid wall, cabinet and books. No additive billboard on
+  // top of the plaster, where low precision blending left coloured specks.
+  const light=new THREE.PointLight(0xffa245,2.75,1.67,1.9);
+  light.position.copy(lamp.position);light.position.y-=.034;
+  scene.add(light);
+  furnishings.push(ease=>{
+    glass.material.color.set(on?0xffffff:0x15181b);
+    return approach(light,'intensity',on&&lamp.visible&&inspected!=='screen'&&!orbitingObject?2.75:0,ease);
+  });
+  furnitureReset.push(()=>{on=true});
+}
+// A coastal print on the unlit projection screen. The projected symbols
+// replace the landscape completely so they cannot be confused with the art.
+function coastalScreen(){
+  const coast=canvasTexture(1024,560,(c,w,h)=>{
+    let seed=339;
+    const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+    const shape=(ink,points)=>{
+      c.fillStyle=ink;c.beginPath();for(const [x,y] of points)c.lineTo(x,y);c.closePath();c.fill();
+    };
+    const field=(y,bottom,colors)=>{
+      const grad=c.createLinearGradient(0,y,0,bottom);
+      colors.forEach((v,i)=>grad.addColorStop(i/(colors.length-1),v));
+      c.fillStyle=grad;c.fillRect(0,y,w,bottom-y);
+    };
+    const pine=(x,y,n,ink)=>{
+      c.fillStyle=ink;c.fillRect(x-n*.03,y-n,n*.06,n);
+      for(let j=0;j<4;j++){
+        const sx=n*(.08+j*.042),sy=y-n*(1-j*.165);
+        shape(ink,[[x,sy],[x+sx,sy+n*.42],[x-sx,sy+n*.42]]);
+      }
+    };
+    field(0,356,['#376276','#77979a','#e9bb86','#fddb9c']);
+    const sky=c.createRadialGradient(702,227,35,702,227,196);
+    sky.addColorStop(0,'#ffecadae');sky.addColorStop(1,'#ffb07500');
+    c.fillStyle=sky;c.fillRect(0,0,w,356);
+    c.fillStyle='#ffedb9';c.beginPath();c.arc(702,227,64,0,tau);c.fill();
+    for(let i=0;i<38;i++){
+      const x=random()*w,y=74+188*random();
+      c.fillStyle='#fff0c541';c.beginPath();c.ellipse(x,y,random()*105+12,1+random()*4,0,0,tau);c.fill();
+    }
+    for(let i=0;i<3;i++){
+      const edge=[[0,358]];
+      for(let x=0;x<=w+28;x+=19){
+        const y=262+i*34+Math.sin(x*.017+i*2)*16+Math.sin(x*.046+i)*6+random()*10;
+        edge.push([x,y-58*Math.pow((x-505)/509,2)]);
+      }
+      edge.push([w,358]);shape(['#a58572','#697a77','#466168'][i],edge);
+    }
+    field(345,h,['#9aafa0','#497a82','#245060']);
+    for(let i=0;i<493;i++){
+      const x=w*random(),y=347+(h-348)*random();
+      c.fillStyle=Math.abs(x-702)<27+(y-338)*.54?'#ffe19dbd':i%3?'#d9e8d852':'#18394e50';
+      c.fillRect(x,y,random()*66+3,1+random()*4);
+    }
+    for(let j=0;j<42;j++){
+      const x=820+random()*215;
+      pine(x,388-(x-820)*.32,31+random()*109,'#243f46');
+    }
+    shape('#243f46',[[748,409],[841,349],[956,316],[w,288],[w,410]]);
+    shape('#203a42',[[0,240],[93,309],[171,288],[264,313],[310,363],[382,390],[415,431],[0,454]]);
+    for(let j=0;j<20;j++){
+      const x=random()*135;pine(x,322,56+random()*(155-x*.67),'#203a42');
+    }
+    shape('#132e38',[[0,374],[97,358],[200,389],[250,426],[312,419],[360,483],[409,514],[0,544]]);
+    shape('#ebdbb4',[[177,302],[201,161],[236,161],[249,312]]);
+    shape('#c17b56',[[229,164],[237,163],[249,312],[225,307]]);
+    shape('#9b3c2b',[[191,219],[240,198],[243,225],[186,247]]);
+    c.fillStyle='#193947';
+    for(const [x,y,a,b] of [[187,156,62,12],[197,119,42,38],[215,89,6,24],[205,259,10,19],[205,183,9,13]])c.fillRect(x,y,a,b);
+    c.fillStyle='#ffdc8a';for(const x of [201,214,227])c.fillRect(x,126,9,24);
+    shape('#973f2c',[[185,120],[217,96],[251,120]]);
+    shape('#ffe5986b',[[237,130],[652,98],[644,144],[237,142]]);
+    for(const [x,y,s] of [[436,166,1],[492,201,.74],[382,199,.63]]){
+      c.strokeStyle='#294555';c.lineWidth=5*s;c.beginPath();c.moveTo(x-25*s,y-9*s);
+      c.quadraticCurveTo(x-6*s,y-9*s,x,y+5*s);c.quadraticCurveTo(x+5*s,y-11*s,x+24*s,y-10*s);c.stroke();
+    }
+    for(let i=0;i<29000;i++){
+      c.fillStyle=i%2?'#54311b19':'#fff4c818';c.fillRect(random()*w,random()*h,random()*4,2);
+    }
+    c.strokeStyle='#efd69b';c.lineWidth=24;c.strokeRect(0,0,w,h);
+    c.lineWidth=3;c.strokeRect(24,24,w-48,h-48);
+  }).texture;
+  const screen=groups.screen;
+  screen.position.y=.095;
+  focusPositions.screen.y+=.095;
+  const painting=detailPlane(screen,.82,2.1,2.434,1.94,1.06,coast,Math.PI,true);
+  painting.material.toneMapped=false;
+  painting.material.transparent=false;painting.material.depthWrite=true;
+  const rim=roomMaterial(0xb9874a,.39,.42);
+  for(const s of [-1,1]){
+    block(screen,.82+s*.989,2.1,2.43,.032,1.124,.045,rim,.008);
+    block(screen,.82,2.1+s*.547,2.43,1.972,.032,.045,rim,.008);
+    for(const z of [-1,1])block(screen,.82+1.06*s,2.1+z*.61,2.444,.046,.008,.01,0x3c3120).rotation.z=s*z*.72;
+  }
 }
 
 const roomId = document.body.dataset.room;
@@ -1493,9 +1988,9 @@ function take(item) {
 function inspect(id) {
   if (!room) return;
   resetInspectionOrbit();
-  inspectionOrbit.pitch = Math.atan2(inspectionElevations[id] ?? 4.9,11.5);
   inspected = id;
   if(id==='radio' && soundOn && !game.radioOn) toggleBroadcast();
+  if(typeof focusBroadcast==='function')focusBroadcast();
   byId('inspectItem').hidden = !selected || id === 'held';
   needsShadow = true;
   byId('close').hidden = false;
@@ -1513,6 +2008,7 @@ function closeInspect(restoreFocus = false) {
   }
   const previous = inspected;
   inspected = '';
+  if(typeof focusBroadcast==='function')focusBroadcast();
   if (previous === 'held') inventoryDisplay.visible = false;
   resetInspectionOrbit();
   needsShadow = true;
@@ -1947,6 +2443,34 @@ function furnishingStation(id,name,wall,xyz,angle,extent,tilt,action) {
   if(action)decorActions[id]=action;
   return model;
 }
+function slidingDrawers(id,trays,travel){
+  let current=-1, pulling=null;
+  for(const [index,tray] of trays.entries()){
+    const set=open=>{
+      if(open===(current===index))return;
+      current=open?index:-1;
+      playEffect(open?'drawer':'drawer-close');
+      needsShadow=true;
+    };
+    const handle=bindControl(tray,id,()=>t(current===index?'Задвинуть ящик {0}':'Выдвинуть ящик {0}',index+1),()=>set(current!==index));
+    handle.preview=(dx,dy)=>{
+      if(dx===null){pulling=null;return}
+      const pixels=Math.max(26,travel*Math.sin(windowState.pitch)*stage.clientHeight/(2*halfHeight));
+      pulling={index,z:travel*THREE.MathUtils.clamp((current===index?1:0)+dy/pixels,0,1)};
+    };
+    handle.slide=(dx,dy)=>{if(Math.abs(dy)>7)set(dy>0)};
+  }
+  furnishings.push(ease=>{
+    let changed=false;
+    for(const [i,d] of trays.entries()){
+      const active=pulling?.index===i;
+      const z=active?pulling.z:(current===i?travel:0);
+      if(approach(d.position,'z',z,active?1:ease))changed=true;
+    }
+    return changed;
+  });
+  furnitureReset.push(()=>{current=-1;pulling=null});
+}
 function buildLibrary(position,wall,angle,scale=1,id='books') {
   const shelf=furnishingStation(id,'Книжная полка',wall,position,angle,[.88*scale,.52*scale],2);
   shelf.scale.setScalar(scale);
@@ -2265,7 +2789,13 @@ let targetAngle = angle;
 let room;
 let renderer;
 let drag;
-const inspectionOrbit = {yaw:0,pitch:0};
+// Object-space gesture. Right and up are positive. The camera moves around
+// the opposite side of the object, starting at its composed inspection view.
+const inspectionOrbit = {
+  view:new THREE.Quaternion(),home:new THREE.Quaternion(),
+  axis:new THREE.Vector3(),basis:new THREE.Matrix4(),fit:0,changed:false,
+};
+const initialPitch = id => Math.atan2(inspectionElevations[id] ?? 4.9,11.5);
 const isolatedObjects = new Set();
 const stationRoots = {};
 let orbitingObject = false;
@@ -2312,8 +2842,8 @@ document.addEventListener('keydown', event => {
   if (inspected && ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)) {
     event.preventDefault();
     rotateInspection(
-      inspectionOrbit.yaw + ({ArrowLeft:.40,ArrowRight:-.40}[event.key] ?? 0),
-      inspectionOrbit.pitch + ({ArrowUp:.28,ArrowDown:-.28}[event.key] ?? 0),
+      {ArrowLeft:-.40,ArrowRight:.40}[event.key] ?? 0,
+      {ArrowUp:.28,ArrowDown:-.28}[event.key] ?? 0,
     );
     return;
   }
@@ -2321,13 +2851,22 @@ document.addEventListener('keydown', event => {
   if (event.key === 'ArrowRight') turn(1);
 });
 function resetInspectionOrbit() {
-  inspectionOrbit.yaw = inspectionOrbit.pitch = 0;
+  inspectionOrbit.fit = 0;
+  inspectionOrbit.changed = false;
   orbitingObject = false;
 }
-function rotateInspection(yaw,pitch) {
+function rotateInspection(right,up,start=camera.quaternion) {
   if (!canRotateInspection(inspected) || windowIsOpen()) return;
-  inspectionOrbit.yaw = yaw;
-  inspectionOrbit.pitch = THREE.MathUtils.clamp(pitch,-1.52,1.52);
+  // Use the axes of the screen at touch-down, even after turning an item
+  // upside down. World yaw would move the grip diagonally on a tilted view.
+  const state = inspectionOrbit;
+  if (!orbitingObject) state.home.copy(start);
+  state.axis.set(up,-right,0);
+  const arc = state.axis.length();
+  state.view.setFromAxisAngle(state.axis.normalize(),arc).premultiply(start).normalize();
+  state.basis.makeRotationFromQuaternion(state.view);
+  state.fit = Math.max(state.fit,THREE.MathUtils.smoothstep(state.home.angleTo(state.view),.60,1.49));
+  state.changed = true;
   orbitingObject = true;
 }
 function fingerDistance() {
@@ -2351,7 +2890,7 @@ canvas.addEventListener('pointerdown', event => {
   if (drag) return;
   const sliding = inspected && interiorGestures.has(inspected) ? pickFrom(event.clientX,event.clientY) : null;
   drag = {sliding,id:event.pointerId,x:event.clientX,y:event.clientY,angle:targetAngle,moved:false,
-    station:inspected,yaw:inspectionOrbit.yaw,pitch:inspectionOrbit.pitch};
+    station:inspected,view:inspected ? camera.quaternion.clone() : null};
 });
 canvas.addEventListener('pointermove', event => {
   const finger = fingers.get(event.pointerId);
@@ -2377,8 +2916,8 @@ canvas.addEventListener('pointermove', event => {
   }
   if (inspected && !canRotateInspection(inspected)) return;
   canvas.classList.add('dragging');
-  if (inspected) rotateInspection(drag.yaw+dx*.012,drag.pitch+dy*.010);
-  else targetAngle = drag.angle+dx*.010;
+  if (inspected) rotateInspection(dx*.012,-dy*.010,drag.view);
+  else targetAngle = drag.angle-dx*.010;
 });
 function stopDrag(event, canceled) {
   fingers.delete(event.pointerId);
@@ -2393,7 +2932,7 @@ function stopDrag(event, canceled) {
   } else if (drag.moved && !inspected && !drag.station) {
     const dx = event.clientX - drag.x;
     let step = Math.round((drag.angle-targetAngle)/quarterTurn);
-    if (!canceled && !step && Math.abs(dx) > 32) step = -Math.sign(dx);
+    if (!canceled && !step && Math.abs(dx) > 32) step = Math.sign(dx);
     targetAngle = drag.angle;
     turn(canceled ? 0 : step);
   } else if (!drag.moved && !canceled && drag.station === inspected && !windowIsOpen()) {
@@ -2485,9 +3024,10 @@ function hitTest(event) {
     decorActions[hit]();
     return;
   }
-  if (event.isTrusted) playEffect('tap');
+  const before = effectCount;
   if (typeof hit === 'string') inspect(hit);
   else hit.run();
+  if (event.isTrusted && before === effectCount) playEffect('tap');
 }
 function makeKeyboardTargets() {
   for (const [id, info] of Object.entries(stations)) {
@@ -2584,6 +3124,10 @@ function fit() {
   sceneWidth = width;
   sceneHeight = height;
   aspect = width/height;
+  // Keep the fine engraving sharp on high-density phones while bounding
+  // the backing buffer on a tablet. Turning an object never resizes it.
+  const ratio = Math.min(devicePixelRatio,2.65,Math.max(1,Math.sqrt(1500000/(width*height))));
+  if (Math.abs(renderer.getPixelRatio()-ratio)>.01) renderer.setPixelRatio(ratio);
   renderer.setSize(width,height,false);
   needsShadow = true;
 }
@@ -2593,6 +3137,10 @@ const focusTarget = new THREE.Vector3();
 const objectBounds = new THREE.Box3();
 const meshBounds = new THREE.Box3();
 const boundsSize = new THREE.Vector3();
+function projectedRadius(basis,index) {
+  point.setFromMatrixColumn(basis,index);
+  return Math.abs(point.x)*boundsSize.x+Math.abs(point.y)*boundsSize.y+Math.abs(point.z)*boundsSize.z;
+}
 let isolatedRoot = '';
 const closeAngles = {north:.19,west:Math.PI/2-.20,south:Math.PI+.19,east:-Math.PI/2+.19};
 function copyItemMeshes(source,target) {
@@ -2681,7 +3229,7 @@ function isolateInspectionScene() {
   for (const root of selectedRoots) {
     root.updateMatrixWorld(true);
     root.traverseVisible(node => {
-      if (!node.isMesh || node.userData.hitOnly) return;
+      if (!node.isMesh || node.userData.hitOnly || node.userData.ignoreHit) return;
       if (!node.geometry.boundingBox) node.geometry.computeBoundingBox();
       meshBounds.copy(node.geometry.boundingBox).applyMatrix4(node.matrixWorld);
       objectBounds.union(meshBounds);
@@ -2703,15 +3251,17 @@ function animate(time = performance.now()) {
     isolatedRoot = isolated;
     needsShadow = true;
   }
-  const desired = inspected ? (inspectingHeld ? .45 : inspectionAngles[inspected] ?? closeAngles[wall] ?? targetAngle)
-    + inspectionOrbit.yaw : targetAngle;
+  if (orbitingObject) orbit.set(0,0,1).applyQuaternion(inspectionOrbit.view);
+  const desired = orbitingObject ? Math.atan2(orbit.x,orbit.z) : !inspected ? targetAngle :
+    inspectingHeld ? .45 : inspectionAngles[inspected] ?? closeAngles[wall] ?? targetAngle;
   const difference = desired-windowState.angle;
   const nearAngle = windowState.angle + Math.atan2(Math.sin(difference),Math.cos(difference));
-  const angleMoved = approach(windowState,'angle',nearAngle,drag?.moved ? Math.max(.36,ease) : ease);
+  const follow = orbitingObject || drag?.moved ? 1 : ease;
+  const angleMoved = approach(windowState,'angle',nearAngle,follow);
   angle = windowState.angle;
-  const pitch = inspected ? (orbitingObject ? inspectionOrbit.pitch :
-    Math.atan2(inspectionElevations[inspected] ?? 4.9,11.5)) : Math.atan2(8.5,11.5);
-  const pitchMoved = approach(windowState,'pitch',pitch,drag?.moved ? Math.max(.36,ease) : ease);
+  const pitch = orbitingObject ? Math.atan2(orbit.y,Math.hypot(orbit.x,orbit.z)) :
+    inspected ? initialPitch(inspected) : Math.atan2(8.5,11.5);
+  const pitchMoved = approach(windowState,'pitch',pitch,follow);
   for (const [side, names] of Object.entries(rotatedSurfaces)) {
     // At a face-on close-up the end of a perpendicular wall can cut across
     // the object. Remove that entire wall including its attached furniture.
@@ -2742,17 +3292,21 @@ function animate(time = performance.now()) {
     const [radiusX,radiusY] = inspectingHeld ? [.15,.14] : inspectionSizes[inspected] ?? [1.12,.64];
     zoom = Math.max(radiusX/aspect,radiusY) * (mobile ? 1 : 1.15);
     if (isolated && !objectBounds.isEmpty()) {
-      objectBounds.getCenter(focusTarget);
+      // The starting focus may be a knob, well above the centre of its stand.
+      // Keep that anchor under the finger. Fit the full model on a wider turn.
+      const fitAmount = inspectingHeld ? 1 : inspectionOrbit.fit;
+      focusTarget.lerp(objectBounds.getCenter(point),fitAmount);
       objectBounds.getSize(boundsSize).multiplyScalar(.5);
-      const width = Math.abs(Math.cos(angle))*boundsSize.x + Math.abs(Math.sin(angle))*boundsSize.z;
-      const depth = Math.abs(Math.sin(angle))*boundsSize.x + Math.abs(Math.cos(angle))*boundsSize.z;
-      const height = Math.abs(Math.cos(windowState.pitch))*boundsSize.y + Math.abs(Math.sin(windowState.pitch))*depth;
-      zoom = Math.max(zoom,width*1.14/aspect,height*1.27);
+      const basis = orbitingObject ? inspectionOrbit.basis : camera.matrixWorld;
+      const width = projectedRadius(basis,0);
+      const height = projectedRadius(basis,1);
+      zoom = THREE.MathUtils.lerp(zoom,Math.max(zoom,width*1.14/aspect,height*1.27),fitAmount);
     }
   }
   const focusMoved = orthoAim.distanceToSquared(focusTarget) > .000001;
   const zoomMoved = !isNear(halfHeight,zoom);
-  if (!angleMoved && !pitchMoved && !focusMoved && !zoomMoved && !needsShadow) return;
+  if (!angleMoved && !pitchMoved && !focusMoved && !zoomMoved && !needsShadow && !inspectionOrbit.changed) return;
+  inspectionOrbit.changed = false;
   orthoAim.lerp(focusTarget,ease);
   halfHeight = THREE.MathUtils.lerp(halfHeight,zoom,ease);
   camera.left = -halfHeight*aspect;
@@ -2760,7 +3314,8 @@ function animate(time = performance.now()) {
   camera.top = halfHeight;
   camera.bottom = -halfHeight;
   camera.position.copy(orthoAim).add(orbit);
-  camera.lookAt(orthoAim);
+  if (orbitingObject) camera.quaternion.copy(inspectionOrbit.view);
+  else camera.lookAt(orthoAim);
   camera.updateProjectionMatrix();
   camera.updateMatrixWorld();
   positionKeyboardTargets();
@@ -2789,7 +3344,6 @@ async function setup() {
     byId('loading').textContent = t('Браузер не запустил 3D. Открой файл в Chrome с включённым аппаратным ускорением.');
     return;
   }
-  renderer.setPixelRatio(Math.min(devicePixelRatio,1.65));
   renderer.outputEncoding = THREE.sRGBEncoding;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = lighting.exposure;

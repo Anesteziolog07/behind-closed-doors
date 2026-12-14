@@ -84,7 +84,7 @@ body.greenhouse{--ink:#f3edd4;--sub:#c0c7b4;--gold:#ead39c;--bg:#1a2722}
 .greenhouse .brand-mark i{width:13px;height:18px;border:1px solid var(--gold);border-radius:90% 0 90% 0;transform:rotate(14deg)}
 .greenhouse .brand-mark:before,.greenhouse .brand-mark:after{display:none}
 
-@media(display-mode:standalone){
+@media(display-mode:standalone),(max-width:760px) and (orientation:portrait){
   .top{padding-top:calc(12px + env(safe-area-inset-top,0px))}
   .top,.bottom{padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px))}
 }

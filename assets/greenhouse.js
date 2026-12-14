@@ -1,7 +1,7 @@
 const MODEL = "";
 const MODEL_URL = "assets/greenhouse.glb";
 const COAST = "";
-const SOUND_FILES = {"tap-a": "assets/sounds/tap-a.wav", "tap-b": "assets/sounds/tap-b.wav", "switch": "assets/sounds/switch.wav", "drawer": "assets/sounds/drawer.wav", "door": "assets/sounds/door.wav", "radio": "assets/sounds/radio.wav", "bell": "assets/sounds/bell.wav", "purr": "assets/sounds/purr.wav", "pages": "assets/sounds/pages.wav", "hanger": "assets/sounds/hanger.wav", "cloth": "assets/sounds/cloth.wav"};
+const SOUND_FILES = {"tap-a": "assets/sounds/tap-a.wav", "tap-b": "assets/sounds/tap-b.wav", "switch": "assets/sounds/switch.wav", "drawer": "assets/sounds/drawer.wav", "drawer-close": "assets/sounds/drawer-close.wav", "door": "assets/sounds/door.wav", "door-close": "assets/sounds/door-close.wav", "radio": "assets/sounds/radio.wav", "bell": "assets/sounds/bell.wav", "purr": "assets/sounds/purr.wav", "pages": "assets/sounds/pages.wav", "hanger": "assets/sounds/hanger.wav", "cloth": "assets/sounds/cloth.wav"};
 'use strict';
 
 const byId = id => document.getElementById(id);
@@ -16,6 +16,11 @@ let soundOutput;
 let soundAborts = 0;
 let nextTap = 0;
 let tapAlternate = false;
+let effectCount = 0;
+const woodSounds = new Set(['door','door-close','drawer','drawer-close']);
+const effectLevels = {'tap-a':.43,'tap-b':.43,switch:.56,bell:.44,hanger:.56,cloth:.64,pages:.52};
+let woodSequence = 0;
+let woodChannel;
 
 const soundBytes = Object.fromEntries(Object.entries(SOUND_FILES)
   .filter(([name])=>!name.startsWith('air-')||name.startsWith('air-'+Locale.current())).map(([effect,url]) => [
@@ -37,6 +42,7 @@ renderSoundToggle();
 function playEffect(effect,track=null) {
   const Audio = window.AudioContext || window.webkitAudioContext;
   if (!soundOn || !Audio) return;
+  effectCount++;
   const now = performance.now();
   if (effect === 'tap') {
     if (now < nextTap) return;
@@ -48,6 +54,7 @@ function playEffect(effect,track=null) {
     lastEffect.set(effect,now);
   }
   const version = soundAborts;
+  const wood = woodSounds.has(effect) ? ++woodSequence : 0;
   try {
     if (!soundContext) {
       soundContext = new Audio();
@@ -62,12 +69,28 @@ function playEffect(effect,track=null) {
     }
     Promise.all([resumed,decodedEffects.get(effect)]).then(([,buffer]) => {
       if (track?.cancelled || !buffer || !soundOn || version !== soundAborts || document.hidden) return;
+      if (wood && wood!==woodSequence) return;
       const player = soundContext.createBufferSource();
       if (track) track.player = player;
       player.buffer = buffer;
-      player.connect(soundOutput);
+      const level = soundContext.createGain();
+      level.gain.value = effectLevels[effect] ?? 1;
+      if (wood) {
+        if (woodChannel) {
+          // A quick reversal should not stack two contacts or cut the
+          // previous waveform at a nonzero sample.
+          const t = soundContext.currentTime;
+          woodChannel.level.gain.setTargetAtTime(0,t,.009);
+          woodChannel.player.stop(t+.046);
+        }
+        woodChannel = {player,level};
+      }
+      player.connect(level);
+      level.connect(soundOutput);
       activeEffects.add(player);
       player.onended = () => {
+        if (woodChannel?.player===player) woodChannel=null;
+        level.disconnect();
         activeEffects.delete(player);
         if(track && !track.cancelled && soundOn)track.finished?.();
       };
@@ -84,6 +107,7 @@ soundToggle.onclick = () => {
   else {
     activeEffects.forEach(player => player.stop());
     activeEffects.clear();
+    woodChannel=null;
   }
   renderSoundToggle();
   if (typeof onSoundChanged==='function') onSoundChanged();
@@ -877,9 +901,9 @@ function take(item) {
 function inspect(id) {
   if (!room) return;
   resetInspectionOrbit();
-  inspectionOrbit.pitch = Math.atan2(inspectionElevations[id] ?? 4.9,11.5);
   inspected = id;
   if(id==='radio' && soundOn && !game.radioOn) toggleBroadcast();
+  if(typeof focusBroadcast==='function')focusBroadcast();
   byId('inspectItem').hidden = !selected || id === 'held';
   needsShadow = true;
   byId('close').hidden = false;
@@ -897,6 +921,7 @@ function closeInspect(restoreFocus = false) {
   }
   const previous = inspected;
   inspected = '';
+  if(typeof focusBroadcast==='function')focusBroadcast();
   if (previous === 'held') inventoryDisplay.visible = false;
   resetInspectionOrbit();
   needsShadow = true;
@@ -1331,6 +1356,34 @@ function furnishingStation(id,name,wall,xyz,angle,extent,tilt,action) {
   if(action)decorActions[id]=action;
   return model;
 }
+function slidingDrawers(id,trays,travel){
+  let current=-1, pulling=null;
+  for(const [index,tray] of trays.entries()){
+    const set=open=>{
+      if(open===(current===index))return;
+      current=open?index:-1;
+      playEffect(open?'drawer':'drawer-close');
+      needsShadow=true;
+    };
+    const handle=bindControl(tray,id,()=>t(current===index?'Задвинуть ящик {0}':'Выдвинуть ящик {0}',index+1),()=>set(current!==index));
+    handle.preview=(dx,dy)=>{
+      if(dx===null){pulling=null;return}
+      const pixels=Math.max(26,travel*Math.sin(windowState.pitch)*stage.clientHeight/(2*halfHeight));
+      pulling={index,z:travel*THREE.MathUtils.clamp((current===index?1:0)+dy/pixels,0,1)};
+    };
+    handle.slide=(dx,dy)=>{if(Math.abs(dy)>7)set(dy>0)};
+  }
+  furnishings.push(ease=>{
+    let changed=false;
+    for(const [i,d] of trays.entries()){
+      const active=pulling?.index===i;
+      const z=active?pulling.z:(current===i?travel:0);
+      if(approach(d.position,'z',z,active?1:ease))changed=true;
+    }
+    return changed;
+  });
+  furnitureReset.push(()=>{current=-1;pulling=null});
+}
 function buildLibrary(position,wall,angle,scale=1,id='books') {
   const shelf=furnishingStation(id,'Книжная полка',wall,position,angle,[.88*scale,.52*scale],2);
   shelf.scale.setScalar(scale);
@@ -1649,7 +1702,13 @@ let targetAngle = angle;
 let room;
 let renderer;
 let drag;
-const inspectionOrbit = {yaw:0,pitch:0};
+// Object-space gesture. Right and up are positive. The camera moves around
+// the opposite side of the object, starting at its composed inspection view.
+const inspectionOrbit = {
+  view:new THREE.Quaternion(),home:new THREE.Quaternion(),
+  axis:new THREE.Vector3(),basis:new THREE.Matrix4(),fit:0,changed:false,
+};
+const initialPitch = id => Math.atan2(inspectionElevations[id] ?? 4.9,11.5);
 const isolatedObjects = new Set();
 const stationRoots = {};
 let orbitingObject = false;
@@ -1696,8 +1755,8 @@ document.addEventListener('keydown', event => {
   if (inspected && ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)) {
     event.preventDefault();
     rotateInspection(
-      inspectionOrbit.yaw + ({ArrowLeft:.40,ArrowRight:-.40}[event.key] ?? 0),
-      inspectionOrbit.pitch + ({ArrowUp:.28,ArrowDown:-.28}[event.key] ?? 0),
+      {ArrowLeft:-.40,ArrowRight:.40}[event.key] ?? 0,
+      {ArrowUp:.28,ArrowDown:-.28}[event.key] ?? 0,
     );
     return;
   }
@@ -1705,13 +1764,22 @@ document.addEventListener('keydown', event => {
   if (event.key === 'ArrowRight') turn(1);
 });
 function resetInspectionOrbit() {
-  inspectionOrbit.yaw = inspectionOrbit.pitch = 0;
+  inspectionOrbit.fit = 0;
+  inspectionOrbit.changed = false;
   orbitingObject = false;
 }
-function rotateInspection(yaw,pitch) {
+function rotateInspection(right,up,start=camera.quaternion) {
   if (!canRotateInspection(inspected) || windowIsOpen()) return;
-  inspectionOrbit.yaw = yaw;
-  inspectionOrbit.pitch = THREE.MathUtils.clamp(pitch,-1.52,1.52);
+  // Use the axes of the screen at touch-down, even after turning an item
+  // upside down. World yaw would move the grip diagonally on a tilted view.
+  const state = inspectionOrbit;
+  if (!orbitingObject) state.home.copy(start);
+  state.axis.set(up,-right,0);
+  const arc = state.axis.length();
+  state.view.setFromAxisAngle(state.axis.normalize(),arc).premultiply(start).normalize();
+  state.basis.makeRotationFromQuaternion(state.view);
+  state.fit = Math.max(state.fit,THREE.MathUtils.smoothstep(state.home.angleTo(state.view),.60,1.49));
+  state.changed = true;
   orbitingObject = true;
 }
 function fingerDistance() {
@@ -1735,7 +1803,7 @@ canvas.addEventListener('pointerdown', event => {
   if (drag) return;
   const sliding = inspected && interiorGestures.has(inspected) ? pickFrom(event.clientX,event.clientY) : null;
   drag = {sliding,id:event.pointerId,x:event.clientX,y:event.clientY,angle:targetAngle,moved:false,
-    station:inspected,yaw:inspectionOrbit.yaw,pitch:inspectionOrbit.pitch};
+    station:inspected,view:inspected ? camera.quaternion.clone() : null};
 });
 canvas.addEventListener('pointermove', event => {
   const finger = fingers.get(event.pointerId);
@@ -1761,8 +1829,8 @@ canvas.addEventListener('pointermove', event => {
   }
   if (inspected && !canRotateInspection(inspected)) return;
   canvas.classList.add('dragging');
-  if (inspected) rotateInspection(drag.yaw+dx*.012,drag.pitch+dy*.010);
-  else targetAngle = drag.angle+dx*.010;
+  if (inspected) rotateInspection(dx*.012,-dy*.010,drag.view);
+  else targetAngle = drag.angle-dx*.010;
 });
 function stopDrag(event, canceled) {
   fingers.delete(event.pointerId);
@@ -1777,7 +1845,7 @@ function stopDrag(event, canceled) {
   } else if (drag.moved && !inspected && !drag.station) {
     const dx = event.clientX - drag.x;
     let step = Math.round((drag.angle-targetAngle)/quarterTurn);
-    if (!canceled && !step && Math.abs(dx) > 32) step = -Math.sign(dx);
+    if (!canceled && !step && Math.abs(dx) > 32) step = Math.sign(dx);
     targetAngle = drag.angle;
     turn(canceled ? 0 : step);
   } else if (!drag.moved && !canceled && drag.station === inspected && !windowIsOpen()) {
@@ -1869,9 +1937,10 @@ function hitTest(event) {
     decorActions[hit]();
     return;
   }
-  if (event.isTrusted) playEffect('tap');
+  const before = effectCount;
   if (typeof hit === 'string') inspect(hit);
   else hit.run();
+  if (event.isTrusted && before === effectCount) playEffect('tap');
 }
 function makeKeyboardTargets() {
   for (const [id, info] of Object.entries(stations)) {
@@ -1968,6 +2037,10 @@ function fit() {
   sceneWidth = width;
   sceneHeight = height;
   aspect = width/height;
+  // Keep the fine engraving sharp on high-density phones while bounding
+  // the backing buffer on a tablet. Turning an object never resizes it.
+  const ratio = Math.min(devicePixelRatio,2.65,Math.max(1,Math.sqrt(1500000/(width*height))));
+  if (Math.abs(renderer.getPixelRatio()-ratio)>.01) renderer.setPixelRatio(ratio);
   renderer.setSize(width,height,false);
   needsShadow = true;
 }
@@ -1977,6 +2050,10 @@ const focusTarget = new THREE.Vector3();
 const objectBounds = new THREE.Box3();
 const meshBounds = new THREE.Box3();
 const boundsSize = new THREE.Vector3();
+function projectedRadius(basis,index) {
+  point.setFromMatrixColumn(basis,index);
+  return Math.abs(point.x)*boundsSize.x+Math.abs(point.y)*boundsSize.y+Math.abs(point.z)*boundsSize.z;
+}
 let isolatedRoot = '';
 const closeAngles = {north:.19,west:Math.PI/2-.20,south:Math.PI+.19,east:-Math.PI/2+.19};
 function copyItemMeshes(source,target) {
@@ -2065,7 +2142,7 @@ function isolateInspectionScene() {
   for (const root of selectedRoots) {
     root.updateMatrixWorld(true);
     root.traverseVisible(node => {
-      if (!node.isMesh || node.userData.hitOnly) return;
+      if (!node.isMesh || node.userData.hitOnly || node.userData.ignoreHit) return;
       if (!node.geometry.boundingBox) node.geometry.computeBoundingBox();
       meshBounds.copy(node.geometry.boundingBox).applyMatrix4(node.matrixWorld);
       objectBounds.union(meshBounds);
@@ -2087,15 +2164,17 @@ function animate(time = performance.now()) {
     isolatedRoot = isolated;
     needsShadow = true;
   }
-  const desired = inspected ? (inspectingHeld ? .45 : inspectionAngles[inspected] ?? closeAngles[wall] ?? targetAngle)
-    + inspectionOrbit.yaw : targetAngle;
+  if (orbitingObject) orbit.set(0,0,1).applyQuaternion(inspectionOrbit.view);
+  const desired = orbitingObject ? Math.atan2(orbit.x,orbit.z) : !inspected ? targetAngle :
+    inspectingHeld ? .45 : inspectionAngles[inspected] ?? closeAngles[wall] ?? targetAngle;
   const difference = desired-windowState.angle;
   const nearAngle = windowState.angle + Math.atan2(Math.sin(difference),Math.cos(difference));
-  const angleMoved = approach(windowState,'angle',nearAngle,drag?.moved ? Math.max(.36,ease) : ease);
+  const follow = orbitingObject || drag?.moved ? 1 : ease;
+  const angleMoved = approach(windowState,'angle',nearAngle,follow);
   angle = windowState.angle;
-  const pitch = inspected ? (orbitingObject ? inspectionOrbit.pitch :
-    Math.atan2(inspectionElevations[inspected] ?? 4.9,11.5)) : Math.atan2(8.5,11.5);
-  const pitchMoved = approach(windowState,'pitch',pitch,drag?.moved ? Math.max(.36,ease) : ease);
+  const pitch = orbitingObject ? Math.atan2(orbit.y,Math.hypot(orbit.x,orbit.z)) :
+    inspected ? initialPitch(inspected) : Math.atan2(8.5,11.5);
+  const pitchMoved = approach(windowState,'pitch',pitch,follow);
   for (const [side, names] of Object.entries(rotatedSurfaces)) {
     // At a face-on close-up the end of a perpendicular wall can cut across
     // the object. Remove that entire wall including its attached furniture.
@@ -2126,17 +2205,21 @@ function animate(time = performance.now()) {
     const [radiusX,radiusY] = inspectingHeld ? [.15,.14] : inspectionSizes[inspected] ?? [1.12,.64];
     zoom = Math.max(radiusX/aspect,radiusY) * (mobile ? 1 : 1.15);
     if (isolated && !objectBounds.isEmpty()) {
-      objectBounds.getCenter(focusTarget);
+      // The starting focus may be a knob, well above the centre of its stand.
+      // Keep that anchor under the finger. Fit the full model on a wider turn.
+      const fitAmount = inspectingHeld ? 1 : inspectionOrbit.fit;
+      focusTarget.lerp(objectBounds.getCenter(point),fitAmount);
       objectBounds.getSize(boundsSize).multiplyScalar(.5);
-      const width = Math.abs(Math.cos(angle))*boundsSize.x + Math.abs(Math.sin(angle))*boundsSize.z;
-      const depth = Math.abs(Math.sin(angle))*boundsSize.x + Math.abs(Math.cos(angle))*boundsSize.z;
-      const height = Math.abs(Math.cos(windowState.pitch))*boundsSize.y + Math.abs(Math.sin(windowState.pitch))*depth;
-      zoom = Math.max(zoom,width*1.14/aspect,height*1.27);
+      const basis = orbitingObject ? inspectionOrbit.basis : camera.matrixWorld;
+      const width = projectedRadius(basis,0);
+      const height = projectedRadius(basis,1);
+      zoom = THREE.MathUtils.lerp(zoom,Math.max(zoom,width*1.14/aspect,height*1.27),fitAmount);
     }
   }
   const focusMoved = orthoAim.distanceToSquared(focusTarget) > .000001;
   const zoomMoved = !isNear(halfHeight,zoom);
-  if (!angleMoved && !pitchMoved && !focusMoved && !zoomMoved && !needsShadow) return;
+  if (!angleMoved && !pitchMoved && !focusMoved && !zoomMoved && !needsShadow && !inspectionOrbit.changed) return;
+  inspectionOrbit.changed = false;
   orthoAim.lerp(focusTarget,ease);
   halfHeight = THREE.MathUtils.lerp(halfHeight,zoom,ease);
   camera.left = -halfHeight*aspect;
@@ -2144,7 +2227,8 @@ function animate(time = performance.now()) {
   camera.top = halfHeight;
   camera.bottom = -halfHeight;
   camera.position.copy(orthoAim).add(orbit);
-  camera.lookAt(orthoAim);
+  if (orbitingObject) camera.quaternion.copy(inspectionOrbit.view);
+  else camera.lookAt(orthoAim);
   camera.updateProjectionMatrix();
   camera.updateMatrixWorld();
   positionKeyboardTargets();
@@ -2173,7 +2257,6 @@ async function setup() {
     byId('loading').textContent = t('Браузер не запустил 3D. Открой файл в Chrome с включённым аппаратным ускорением.');
     return;
   }
-  renderer.setPixelRatio(Math.min(devicePixelRatio,1.65));
   renderer.outputEncoding = THREE.sRGBEncoding;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = lighting.exposure;

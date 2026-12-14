@@ -137,6 +137,7 @@ const Locale = (() => {
 Пробные оттиски|Proof prints|Pruebas de imprenta|Épreuves|Probedrucke
 Картотека|Card catalogue|Fichero|Fichier|Kartei
 Выдвинуть ящик {0}|Slide drawer {0}|Mover el cajón {0}|Faire coulisser le tiroir {0}|Schublade {0} verschieben
+Задвинуть ящик {0}|Close drawer {0}|Cerrar el cajón {0}|Fermer le tiroir {0}|Schublade {0} schließen
 Передвинуть подушку|Move the cushion|Mover el cojín|Déplacer le coussin|Kissen verschieben
 Стакан чая|Glass of tea|Vaso de té|Verre de thé|Teeglas
 Штормовой фонарь|Storm lantern|Farol de tormenta|Lampe-tempête|Sturmlaterne
@@ -285,7 +286,7 @@ const Locale = (() => {
 Питание — у двери.|Power is by the door.|La alimentación está junto a la puerta.|L’alimentation est près de la porte.|Die Stromtafel ist an der Tür.
 Нормы полива — на бирках.|Water amounts are on the labels.|Las cantidades de agua están en las etiquetas.|Les quantités d’eau sont sur les étiquettes.|Die Wassermengen stehen auf den Schildern.
 Зажги все лампы|Light every lamp|Enciende todas las luces|Allume toutes les lampes|Schalte alle Lampen ein
-Соседи по кресту|Cross-shaped neighbours|Vecinos en cruz|Voisines en croix|Nachbarn im Kreuz
+Меняются и соседние|Neighbours change too|Las vecinas también cambian|Les voisines changent aussi|Nachbarn wechseln mit
 Реле {0}|Relay {0}|Relé {0}|Relais {0}|Relais {0}
 ЗАСОВЫ|DOOR BOLTS|PESTILLOS|VERROUS|RIEGEL
 Засов {0}|Bolt {0}|Pestillo {0}|Verrou {0}|Riegel {0}
