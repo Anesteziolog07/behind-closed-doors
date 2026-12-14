@@ -164,14 +164,14 @@ const stations = {
   source:[chapter.source,[-2.63,1.45,-.60],'west',['source']],
   clue:['Рабочие записи',[.62,1.78,-2.36],'north',['clue']],
   machine:[chapter.machine,[.78,.92,.16],null,['machine','printout'],['printout']],
-  printout:['Образец',[.77,.938,.57],null,['printout']],
+  printout:['Образец',[.77,1.015,.60],null,['printout']],
   lock:[chapter.lock,[-.95,1.49,2.52],'south',['lock']],
   keepsake:[chapter.keepsake,[1.78,1.02,-1.80],'north',['keepsake']],
   window:['Окно',[-1.60,1.95,-2.48],'north',['window']],
   exit:['Выход',[2.79,1.39,-.62],'east',['exitFrame','exitDoor']],
-  ambience:['Кнопка',[1.67,.88,1.71],'south',['ambience']],
+  ambience:['Вентилятор',[1.65,1.15,1.93],'south',['ambience']],
 };
-if (chapter.style==='studio') stations.ambience[0]='Пульт';
+if (chapter.style==='studio') stations.ambience=['Пульт',[1.67,.88,1.71],'south',['ambience']];
 const rotatedSurfaces = {
   north:['north','clue','window','keepsake'],
   west:['west','source'],
@@ -179,16 +179,18 @@ const rotatedSurfaces = {
   east:['east','exitFrame','exitDoor'],
 };
 const fixedInspections = ['source','clue','lock','window','exit','printout'];
+const equipment = ['machine','printout'];
 const inspectionForeground = {
-  source:['machine','keepsake'], clue:['machine'], lock:['machine','keepsake','ambience'],
-  exit:['machine','keepsake','ambience'], window:['machine'],
+  source:[...equipment,'keepsake'], clue:equipment, lock:[...equipment,'keepsake','ambience'],
+  exit:[...equipment,'keepsake','ambience'], window:equipment,
 };
-const inspectionSizes = {source:[.99,.63],clue:[.78,.55],machine:[1.05,.51],lock:[.98,.65],
-  exit:[1.08,1.55],window:[1.02,.92],keepsake:[.49,.42],ambience:[.65,.43],printout:[.52,.31]};
+const panelRadius = chapter.style==='archive' ? 1.12 : .74;
+const inspectionSizes = {source:[.99,panelRadius],clue:[.78,.55],machine:[1.05,.66],lock:[.98,panelRadius],
+  exit:[1.08,1.55],window:[1.02,.92],keepsake:[.49,.42],ambience:[.65,.43],printout:[.49,.32]};
 const inspectionAngles = {source:Math.PI/2,clue:0,lock:Math.PI,exit:-Math.PI/2,window:0,machine:.55,ambience:Math.PI+.25,printout:0};
 const inspectionElevations = {source:0,clue:0,lock:0,exit:0,window:0,machine:7.8,keepsake:6,ambience:7.1,printout:6.8};
 const inspectionClues = {};
-const decorActions = {};
+const decorActions = chapter.style==='studio' ? {} : {ambience:toggleAmbience};
 const lighting = {exposure:.86,ambient:.78,keyPower:1.34,fillPower:.54,
   sky:0xe4f0e9,ground:0x9d8270,sun:0xffe6c6,fill:0xb0cad4};
 const newGame=()=>({
@@ -293,7 +295,8 @@ function getHints() {
 function showVictory() {
   if (!game.won) return;
   showModal('Дверь открыта','',[
-    ...nextRoomAction(),action('Выбрать комнату',openRooms),action('Сыграть ещё раз',reset,true),
+    ...nextRoomAction(),action(stageRoom.bonus ? 'Тайное панно' : 'Выбрать комнату',openRooms),
+    action('Остаться в комнате',() => modal.close(),true),action('Сыграть ещё раз',reset,true),
   ]);
 }
 
@@ -301,7 +304,7 @@ const chapterControls=[];
 const puzzlePanels={};
 const equipmentMotion={value:0};
 let partModel,keyModel,installedModel,sourceHatch,keyHatch,outputCard,animatedMachine,railStop,railWheel,
-  ambientMoving,ambientPicture,chapterMaterials;
+  ambientMoving,fanSwitch,ambientPicture,chapterMaterials;
 const metallic=()=>chapterMaterials.brass;
 function box(parent,position,size,material) {
   return detailBox(parent,size,material,position);
@@ -331,11 +334,12 @@ function noteArtwork(title,lines) {
   return canvasTexture(720,460,(ctx,w,h)=>{
     ctx.fillStyle='#efe1be';ctx.fillRect(0,0,w,h);
     ctx.strokeStyle='#8c7657';ctx.lineWidth=4;ctx.strokeRect(16,16,w-32,h-32);
-    printLine(ctx,title,w/2,75,47,'#41362b');
+    printLine(ctx,title,w/2,75,47,'#41362b',w-78);
     ctx.fillStyle='#af9169';ctx.fillRect(74,114,w-148,3);
-    const spacing=Math.min(65,250/Math.max(1,lines.length-1));
-    lines.forEach((value,i)=>printLine(ctx,value,w/2,178+i*spacing,
-      /[\p{L}]/u.test(value)?38:57,'#304848'));
+    const spacing=Math.min(86,244/Math.max(1,lines.length-1));
+    const center = chapter.style==='observatory' && title===chapter.clue[0] ? 235 : 282;
+    lines.forEach((value,i)=>printLine(ctx,value,w/2,center+(i-(lines.length-1)/2)*spacing,
+      /[\p{L}]/u.test(value)?40:62,'#203a3a',w-72));
   }).texture;
 }
 function buildShell() {
@@ -460,23 +464,22 @@ function buildPanel(id,side,position,facing,spec) {
   const canvas=canvasTexture(864,540,()=>{});
   picture(model,[0,.135,.178],1.61,.91,canvas.texture);
   const grid=spec.size && ['lights','nonogram'].includes(spec.type);
-  if(grid && spec.size===5) model.scale.y = 1.29;
+  if(grid && spec.size===5) model.scale.y = 1.48;
   const count=grid ? spec.size**2 : spec.initial?.length ?? spec.size;
-  const cols=grid ? spec.size : Math.min(count,4);
+  const cols=grid ? spec.size : spec.type==='order' && count===6 ? 3 : count;
   const rows=Math.ceil(count/cols);
-  const stepX=grid && spec.type==='nonogram'?.242:Math.min(.36,1.34/cols);
-  const stepY=grid ? .67/rows : .258;
-  const buttonSize=Math.min(stepX*.85,stepY*.83);
+  const stepX=spec.type==='nonogram' ? .235 : Math.min(.36,1.46/cols);
+  const stepY=grid ? .70/rows : rows===1 ? .33 : .27;
+  const buttonSize=Math.min(stepX*.86,stepY*.84*model.scale.y);
+  const buttonHeight=buttonSize/model.scale.y;
   const cells=[];
   for(let i=0;i<count;i++){
-    const x=(i%cols-(cols-1)/2)*stepX+(spec.type==='nonogram'?.09:0);
-    const y=.14+(rows===1?0:((rows-1)/2-Math.floor(i/cols))*stepY)-(spec.type==='nonogram'?.05:0);
+    const x=(i%cols-(cols-1)/2)*stepX+(spec.type==='nonogram'?.118:0);
+    const y=.135+((rows-1)/2-Math.floor(i/cols))*stepY-(spec.type==='nonogram'?.055:0);
     const buttonMat=roomMaterial(0x9ca380,.15,.66);
-    box(model,[x,y,.213],[buttonSize,buttonSize,.065],buttonMat);
-    const label=canvasTexture(80,80,()=>{});
-    const glyph=picture(model,[x,y,.25],buttonSize*.83,buttonSize*.83,label.texture);
-    glyph.material.transparent=true;
-    glyph.material.depthWrite=false;
+    box(model,[x,y,.213],[buttonSize,buttonHeight,.065],buttonMat);
+    const label=canvasTexture(108,108,()=>{});
+    picture(model,[x,y,.25],buttonSize*.93,buttonHeight*.93,label.texture);
     cells.push({x,y,buttonMat,label});
     chapterControls.push(()=>controlBox(id,id,[x,y,.262],[stepX*.93,stepY*.91,.066],
       () => t('Позиция {0}',i+1)+' · '+puzzleLabel(spec,side,i),()=>playPuzzle(side,spec,i),
@@ -501,13 +504,13 @@ function paintChapterPanel(id) {
   const toY=y=>h*(.5-(y-.135)/.91);
   if (spec.type==='nonogram') {
     for(let i=0;i<spec.size;i++){
-      printLine(ctx,runLengths(spec.target.slice(i*spec.size,(i+1)*spec.size)),49,toY(cells[i*spec.size].y),34,'#f5dbad');
-      printLine(ctx,runLengths(spec.target.filter((_,index)=>index%spec.size===i)),toX(cells[i].x),37,34,'#f5dbad');
+      printLine(ctx,runLengths(spec.target.slice(i*spec.size,(i+1)*spec.size)),82,toY(cells[i*spec.size].y),37,'#f5dbad',116);
+      printLine(ctx,runLengths(spec.target.filter((_,index)=>index%spec.size===i)),toX(cells[i].x),48,37,'#f5dbad',110);
     }
   } else {
     const caption=spec.type==='flow'?'↻   1 →':spec.type==='coupled'?'↻   +1 →':spec.type==='lights'?'✚':
       spec.type==='swap'?'⇄':spec.type==='order'?'→':'';
-    if(caption) printLine(ctx,caption,w/2,43,33,'#ecd3a4');
+    if(caption) printLine(ctx,caption,w/2,spec.type==='lights'?38:60,spec.type==='lights'?36:55,'#ecd3a4');
     if(spec.type==='order'){
       for(let i=0;i<spec.target.length;i++){
         ctx.fillStyle=i<game[id]?'#8fdfb3':'#567070';
@@ -515,18 +518,39 @@ function paintChapterPanel(id) {
       }
     }
     if(chapter.style==='printshop'&&id==='second'){
-      ['ВЕРХ','НИЗ','ЛЕВО','ПРАВО'].forEach((value,i)=>printLine(ctx,value,toX(cells[i].x),125,22,'#ecc997'));
+      ['ВЕРХ','НИЗ','ЛЕВО','ПРАВО'].forEach((value,i)=>printLine(ctx,value,toX(cells[i].x),120,42,'#ffe1a9',168));
     }
     if(spec.type==='flow'){
-      cells.forEach(({x},i)=>printLine(ctx,spec.icons[i],toX(x),135,31,'#ecc997'));
+      cells.forEach(({x},i)=>{
+        const cx=toX(x);
+        printLine(ctx,spec.icons[i],cx,131,74,'#ffe1a9');
+        for(let level=0;level<spec.limit;level++){
+          ctx.fillStyle=level<game[id][i]?'#ffcd79':'#46595a';
+          ctx.fillRect(cx-62+level*32,400,27,42);
+        }
+      });
     }
   }
   texture.needsUpdate=true;
   for(const [i,{buttonMat,label}] of cells.entries()){
-    const on=(spec.type==='nonogram'||spec.type==='lights')&&game[id][i];
-    buttonMat.color.set(complete?0x73987d:pendingSwap[id]===i?0xb58a49:on?0x8dbeb0:0x516f71);
-    label.ctx.clearRect(0,0,80,80);
-    printLine(label.ctx,powered?puzzleLabel(spec,id,i):'·',40,42,58,'#fff0c8');
+    const grid=spec.type==='nonogram'||spec.type==='lights';
+    const on=grid&&game[id][i], selected=pendingSwap[id]===i;
+    buttonMat.color.set(complete?0x73987d:selected?0xb58a49:on?0x8dbeb0:0x516f71);
+    const face=label.ctx;
+    face.fillStyle=selected?'#fac775':on?'#92e2cd':powered?'#163438':'#27383b';
+    face.fillRect(0,0,108,108);
+    face.lineWidth=4;
+    face.strokeStyle=complete?'#57a38a':selected||on?'#385451':'#b99d70';
+    face.strokeRect(4,4,100,100);
+    const ink=selected||on?'#102e35':'#fff0c8';
+    if (powered && grid) {
+      face.beginPath();face.arc(54,54,24,0,Math.PI*2);
+      face.fillStyle=face.strokeStyle=ink;
+      face.lineWidth=6;
+      if(on)face.fill();else face.stroke();
+    } else {
+      printLine(face,powered?puzzleLabel(spec,id,i):'·',54,56,86,ink,84);
+    }
     label.texture.needsUpdate=true;
   }
 }
@@ -703,8 +727,8 @@ function buildMachine() {
   installedModel=railWheel ?? chapterItem(true,device,[.42,.916,.31]);
   cylinder(device,[1.22,.861,.33],.085,.087,m.accent);
   const resultPaper=noteArtwork(chapter.reveal[0],chapter.reveal.slice(1));
-  outputCard=placed('printout',[.77,.938,.57]);
-  picture(outputCard,[0,0,0],.88,.43,resultPaper).rotation.x=-Math.PI*.17;
+  outputCard=placed('printout',stations.printout[1]);
+  picture(outputCard,[0,0,0],.88,.56,resultPaper).rotation.x=-Math.PI*.17;
   chapterControls.push(()=>controlBox('machine','machine',railWheel?[.27,.901,-.02]:[.42,.933,.31],
     [.29,.19,.23],'Установить деталь',
     ()=>useAt('part'),()=>held('part')));
@@ -748,6 +772,11 @@ function buildKeepsake() {
   else if(chapter.style!=='archive') hidePaintingFragment('keepsake',object,[0,-.008,0]);
   chapterControls.push(()=>bindControl(object,'keepsake','Потрогать',()=>playEffect(chapter.style==='studio'?'tap-b':'tap-a')));
 }
+function toggleAmbience() {
+  game.ambienceOn=!game.ambienceOn;
+  playEffect('switch');
+  update();
+}
 function buildAmbience() {
   const m=chapterMaterials,node=placed('ambience',[1.65,.72,1.94],Math.PI);
   if(chapter.style==='studio') {
@@ -770,10 +799,11 @@ function buildAmbience() {
       const blade=new THREE.Group();blade.rotation.z=i*Math.PI/2;ambientMoving.add(blade);
       lowOval(blade,[.103,0,0],[.103,.043,.014],m.trim);
     }
-    cylinder(node,[.09,.10,.03],.031,.057,m.accent);
+    fanSwitch=new THREE.MeshBasicMaterial({color:0xb75032});
+    cylinder(node,[.09,.10,.03],.031,.057,fanSwitch);
   }
-  chapterControls.push(()=>controlBox('ambience','ambience',chapter.style==='studio'?[.39,.123,.17]:[.09,.12,.03],
-    [.15,.14,.17],'Включить или выключить',()=>{game.ambienceOn=!game.ambienceOn;playEffect('switch');update();}));
+  if (chapter.style==='studio') chapterControls.push(()=>controlBox('ambience','ambience',[.39,.123,.17],
+    [.15,.14,.17],'Включить или выключить',toggleAmbience));
 }
 function prepareModels() {
   const [wood,wall,paper,accent,trim]=chapter.palette;
@@ -814,6 +844,10 @@ function updateRoom() {
   keyModel.visible=game.secondSolved&&!game.keyFound;
   installedModel.visible=game.installed;
   if(ambientPicture) ambientPicture.visible=game.ambienceOn;
+  if(ambientMoving) {
+    fanSwitch.color.set(game.ambienceOn ? 0x84f6bc : 0xb75032);
+    if(reducedMotion) ambientMoving.rotation.z=game.ambienceOn ? .62 : 0;
+  }
   needsShadow=true;
 }
 function updateModels(ease) {
@@ -845,7 +879,8 @@ const stageRoom = Campaign.rooms.find(room => room.id === roomId);
 const storageKey = stageRoom.saveKey;
 const roomReturn = byId('roomMenu');
 const progress = Campaign.snapshot();
-const replay = new URLSearchParams(location.search).get('replay') === '1' && progress.completed.has(roomId);
+const replayRequested = new URLSearchParams(location.search).get('replay') === '1';
+const replay = replayRequested && Campaign.canReplay(stageRoom,progress);
 const levelAllowed = location.protocol === 'file:' || Campaign.unlocked(stageRoom,progress);
 let game = newGame();
 if (!replay && progress.levels[roomId]) game = {...game,...progress.levels[roomId]};
@@ -966,7 +1001,8 @@ function inspect(id) {
   byId('left').disabled = byId('right').disabled = true;
   const name = id === 'held' ? inventory[selected][0] : stations[id][0];
   const clue = inspectionClues[id]?.();
-  byId('inspectionName').textContent = [t(name),t(clue),t('Перетяни или нажми стрелку, чтобы повернуть.')].filter(Boolean).join(' ');
+  byId('inspectionName').textContent = [t(name),t(clue),
+    canRotateInspection(id) && t('Перетяни или нажми стрелку, чтобы повернуть.')].filter(Boolean).join(' ');
   stage.classList.add('inspecting');
 }
 function closeInspect(restoreFocus = false) {
@@ -995,6 +1031,7 @@ byId('close').onclick = () => closeInspect(true);
 function showModal(title, description, buttons, photo = false) {
   const heading = document.createElement('h2');
   heading.id = 'modalTitle';
+  heading.tabIndex = -1;
   heading.textContent = t(title);
   const p = document.createElement('p');
   p.textContent = t(description);
@@ -1011,7 +1048,9 @@ function showModal(title, description, buttons, photo = false) {
   }
   modal.setAttribute('aria-labelledby', heading.id);
   if (!modal.open) modal.showModal();
-  else actions.querySelector('button')?.focus({preventScroll:true});
+  // Focusing the first action scrolls past the beginning of long documents.
+  heading.focus({preventScroll:true});
+  modal.scrollTop = 0;
 }
 function reset() {
   endExitFlight();
@@ -1039,7 +1078,8 @@ function nextRoomAction() {
   }
   return next ? [action('Следующая комната',() => {
     if (Campaign.unlocked(next,Campaign.snapshot())) location.assign(next.href);
-  })] : Campaign.mosaicReady() ? [action('Собрать панно',() => location.assign(roomReturn.href.split('#')[0]+'#mosaic'))] : [];
+  })] : Campaign.mosaicReady() ? [action(Campaign.mosaicComplete() ? 'Тайное панно' : 'Собрать панно',
+    () => location.assign(roomReturn.href.split('#')[0]+'#mosaic'))] : [];
 }
 function renderKeyBalance() {
   const {balance} = HintKeys.snapshot();
@@ -1245,7 +1285,11 @@ function hidePaintingFragment(station,parent,position,facing='down',available=()
     if (Campaign.hasFragment(roomId)) {
       tile.visible = false;
       playEffect('bell');
-      byId('inventoryStatus').textContent = t('Найден фрагмент панно');
+      const progress = byId('fragmentStatus');
+      const count = Campaign.mosaicRooms.filter(Campaign.hasFragment).length;
+      progress.textContent = t('Найден фрагмент панно')+' · '+count+' / '+Campaign.mosaicRooms.length;
+      progress.hidden = false;
+      setTimeout(()=>{progress.hidden=true},1900);
       needsShadow = true;
     }
   },()=>tile.visible && available());
@@ -1438,6 +1482,9 @@ function stopDrag(event, canceled) {
   canvas.classList.remove('dragging');
 }
 canvas.addEventListener('pointerup', event => stopDrag(event,false));
+// A tap is handled on pointerup. A synthetic click at the same coordinates
+// could otherwise activate a button in a dialog that has just opened.
+canvas.addEventListener('touchend',event => event.preventDefault(),{passive:false});
 canvas.addEventListener('pointercancel', event => stopDrag(event,true));
 canvas.addEventListener('lostpointercapture', event => {
   if (drag?.id === event.pointerId || fingers.has(event.pointerId)) stopDrag(event,true);
@@ -1488,8 +1535,29 @@ function pickFrom(x,y) {
   }
   return null;
 }
+function nearbyControl(x,y) {
+  // Only extend the hit area of a visible control. A fragment on the back of
+  // a model must stay unreachable until the player turns it over.
+  const rect = canvas.getBoundingClientRect();
+  let nearest = null, distance = 21;
+  for (const control of objectControls) {
+    if (control.station !== inspected || !control.enabled()) continue;
+    controlBounds.setFromObject(control.node).getCenter(point).project(camera);
+    const px = rect.left + (point.x+1)*rect.width/2;
+    const py = rect.top + (1-point.y)*rect.height/2;
+    const delta = Math.hypot(x-px,y-py);
+    if (delta < distance && document.elementFromPoint(px,py) === canvas && pickFrom(px,py) === control) {
+      nearest = control;
+      distance = delta;
+    }
+  }
+  return nearest;
+}
 function hitTest(event) {
-  const hit = pickFrom(event.clientX,event.clientY);
+  let hit = pickFrom(event.clientX,event.clientY);
+  if (inspected && event.pointerType === 'touch' && (!hit || hit.node === groups[inspected])) {
+    hit = nearbyControl(event.clientX,event.clientY) ?? hit;
+  }
   if (!hit) return;
   if (typeof hit === 'string' && decorActions[hit]) {
     decorActions[hit]();
@@ -1554,12 +1622,11 @@ function plaque(parent, position, w, h, direction, texture) {
   groups[parent].add(plate);
   return plate;
 }
-function printLine(ctx, chars, x, y, size, ink) {
+function printLine(ctx, chars, x, y, size, ink, width = Math.min(x,ctx.canvas.width-x)*1.92) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.font = '700 ' + size + 'px Georgia';
   ctx.fillStyle = ink;
-  const width = Math.min(x,ctx.canvas.width-x)*1.92;
   ctx.fillText(t(chars),x,y,width);
 }
 function paperTexture(title,lines) {
@@ -1780,6 +1847,7 @@ function animate(time = performance.now()) {
 }
 const windowState = {angle,pitch:Math.atan2(8.5,11.5)};
 async function setup() {
+  if (stageRoom.bonus) roomReturn.textContent = 'Тайное панно';
   Locale.apply(document.body);
   document.title = t(stageRoom.title)+' — '+t('За закрытой дверью');
   const description = document.querySelector('meta[name=description]');
@@ -1869,8 +1937,12 @@ async function setup() {
     Campaign.storeVisit(roomId);
     update();
     settleHintReward();
-    if (replay) {
-      try { history.replaceState(null,'',location.pathname+location.hash); } catch {}
+    if (replayRequested) {
+      try {
+        const url = new URL(location.href);
+        url.searchParams.delete('replay');
+        history.replaceState(null,'',url.href);
+      } catch {}
     }
     byId('loading').hidden = true;
     animate();

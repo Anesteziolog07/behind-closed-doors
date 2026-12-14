@@ -1,4 +1,4 @@
-const CAMPAIGN_ROOMS = [{"id": "lighthouse", "title": "Последний сигнал", "caption": "Мастерская смотрителя после шторма.", "href": "lighthouse.html", "cover": "assets/cover-lighthouse.jpg", "saveKey": "lighthouse-last-signal-v1", "progressFlags": ["drawer", "diskFound", "cabinet", "lensFound", "relayTouched", "lit", "chest", "keyFound"], "bonus": false}, {"id": "greenhouse", "title": "Зимняя оранжерея", "caption": "Саженцы для побережья ждут полива.", "href": "greenhouse.html", "cover": "assets/cover-greenhouse.jpg", "saveKey": "winter-greenhouse-v1", "progressFlags": ["drawer", "trayMoved", "elbowFound", "elbowIn", "waterOn", "keyFound"], "bonus": false}, {"id": "kitchen", "title": "Кухня садовника", "caption": "Тёплая кухня над летним садом.", "href": "kitchen.html", "cover": "assets/cover-kitchen.jpg", "saveKey": "north-bay-kitchen-v1", "progressFlags": ["started", "partFound", "engineRun", "keyFound"], "bonus": false}, {"id": "rail", "title": "Станция на перевале", "caption": "Дежурная комната у горной железной дороги.", "href": "rail.html", "cover": "assets/cover-rail.jpg", "saveKey": "north-bay-rail-v1", "progressFlags": ["started", "partFound", "engineRun", "keyFound"], "bonus": false}, {"id": "studio", "title": "Монтажная", "caption": "Старая киноплёнка и город под дождём.", "href": "studio.html", "cover": "assets/cover-studio.jpg", "saveKey": "north-bay-studio-v1", "progressFlags": ["started", "partFound", "engineRun", "keyFound"], "bonus": false}, {"id": "observatory", "title": "Ночная обсерватория", "caption": "Звёздная карта над облаками.", "href": "observatory.html", "cover": "assets/cover-observatory.jpg", "saveKey": "north-bay-observatory-v1", "progressFlags": ["started", "partFound", "engineRun", "keyFound"], "bonus": false}, {"id": "printshop", "title": "Типография у канала", "caption": "Ручной пресс в доме на берегу канала.", "href": "printshop.html", "cover": "assets/cover-printshop.jpg", "saveKey": "north-bay-printshop-v1", "progressFlags": ["started", "partFound", "engineRun", "keyFound"], "bonus": false}, {"id": "archive", "title": "Тайный архив", "caption": "Комната за собранным панно.", "href": "archive.html", "cover": "assets/view-archive.jpg", "saveKey": "north-bay-archive-v1", "progressFlags": ["started", "partFound", "engineRun", "keyFound"], "bonus": true}];
+const CAMPAIGN_ROOMS = [{"id": "lighthouse", "title": "Последний сигнал", "caption": "Мастерская смотрителя после шторма.", "href": "lighthouse.html", "cover": "assets/cover-lighthouse.jpg", "saveKey": "lighthouse-last-signal-v1", "progressFlags": ["drawer", "diskFound", "cabinet", "lensFound", "fuseFound", "relayTouched", "lit", "chest", "keyFound"], "bonus": false}, {"id": "greenhouse", "title": "Зимняя оранжерея", "caption": "Саженцы для побережья ждут полива.", "href": "greenhouse.html", "cover": "assets/cover-greenhouse.jpg", "saveKey": "winter-greenhouse-v1", "progressFlags": ["drawer", "trayMoved", "elbowFound", "elbowIn", "seedboxOpen", "wheelFound", "waterOn", "keyFound"], "bonus": false}, {"id": "kitchen", "title": "Кухня садовника", "caption": "Тёплая кухня над летним садом.", "href": "kitchen.html", "cover": "assets/cover-kitchen.jpg", "saveKey": "north-bay-kitchen-v1", "progressFlags": ["started", "partFound", "engineRun", "keyFound"], "bonus": false}, {"id": "rail", "title": "Станция на перевале", "caption": "Дежурная комната у горной железной дороги.", "href": "rail.html", "cover": "assets/cover-rail.jpg", "saveKey": "north-bay-rail-v1", "progressFlags": ["started", "partFound", "engineRun", "keyFound"], "bonus": false}, {"id": "studio", "title": "Монтажная", "caption": "Старая киноплёнка и город под дождём.", "href": "studio.html", "cover": "assets/cover-studio.jpg", "saveKey": "north-bay-studio-v1", "progressFlags": ["started", "partFound", "engineRun", "keyFound"], "bonus": false}, {"id": "observatory", "title": "Ночная обсерватория", "caption": "Звёздная карта над облаками.", "href": "observatory.html", "cover": "assets/cover-observatory.jpg", "saveKey": "north-bay-observatory-v1", "progressFlags": ["started", "partFound", "engineRun", "keyFound"], "bonus": false}, {"id": "printshop", "title": "Типография у канала", "caption": "Ручной пресс в доме на берегу канала.", "href": "printshop.html", "cover": "assets/cover-printshop.jpg", "saveKey": "north-bay-printshop-v1", "progressFlags": ["started", "partFound", "engineRun", "keyFound"], "bonus": false}, {"id": "archive", "title": "Тайный архив", "caption": "Комната за собранным панно.", "href": "archive.html", "cover": "assets/view-archive.jpg", "saveKey": "north-bay-archive-v1", "progressFlags": ["started", "partFound", "engineRun", "keyFound"], "bonus": true}];
 const INVESTIGATION_ROOM_COUNT = 50;
 const Locale = (() => {
   const languages = [['ru','Русский','🇷🇺'],['en','English','🇬🇧'],['es','Español','🇪🇸'],
@@ -320,6 +320,7 @@ const Locale = (() => {
 Кнопка|Button|Botón|Bouton|Taste
 Пульт|Remote|Mando|Télécommande|Fernbedienung
 Потрогать|Touch|Tocar|Toucher|Berühren
+Вентилятор|Fan|Ventilador|Ventilateur|Ventilator
 Включить или выключить|Switch on or off|Encender o apagar|Allumer ou éteindre|Ein- oder ausschalten
 Позиция {0}|Position {0}|Posición {0}|Position {0}|Position {0}
 Взять деталь|Take the part|Coger la pieza|Prendre la pièce|Teil nehmen
@@ -327,6 +328,8 @@ const Locale = (() => {
 Запустить устройство|Start the machine|Arrancar la máquina|Démarrer la machine|Maschine starten
 Взять фрагмент панно|Take the mosaic piece|Coger el fragmento|Prendre le fragment|Mosaikstück nehmen
 Найден фрагмент панно|Mosaic piece found|Fragmento encontrado|Fragment trouvé|Mosaikstück gefunden
+Фрагмент найден|Piece found|Fragmento encontrado|Fragment trouvé|Teil gefunden
+Фрагмент не найден|Piece missing|Falta el fragmento|Fragment manquant|Teil fehlt
 Тайное панно|Secret mosaic|Mosaico secreto|Mosaïque secrète|Geheimes Mosaik
 Собрать панно|Assemble the mosaic|Montar el mosaico|Assembler la mosaïque|Mosaik zusammensetzen
 Выбери два фрагмента, чтобы поменять их местами.|Select two pieces to swap them.|Elige dos piezas para intercambiarlas.|Choisis deux fragments à échanger.|Wähle zwei Stücke zum Tauschen aus.
@@ -479,7 +482,14 @@ const Campaign = (() => {
   }
   function freshProgress(room,progress) {
     const current = progress.levels[room.id];
-    return Boolean(current && !current.won && room.progressFlags.some(flag => current[flag] === true));
+    if (!current || current.won) return false;
+    // A previous win stays in the campaign during a replay. The level save
+    // already belongs to that new run, even before its first puzzle is solved.
+    return progress.last === room.id || progress.completed.has(room.id) ||
+      room.progressFlags.some(flag => current[flag] === true);
+  }
+  function canReplay(room,progress) {
+    return progress.completed.has(room.id) && !freshProgress(room,progress);
   }
   function continueRoom(progress) {
     const last = rooms.find(room => room.id === progress.last);
@@ -503,7 +513,7 @@ const Campaign = (() => {
   function setSound(enabled) {
     try { localStorage.setItem(soundKey,enabled ? 'on' : 'off'); } catch {}
   }
-  return {rooms,mainRooms,snapshot,unlocked,freshProgress,continueRoom,storeVisit,soundEnabled,setSound,
+  return {rooms,mainRooms,mosaicRooms,snapshot,unlocked,freshProgress,canReplay,continueRoom,storeVisit,soundEnabled,setSound,
     hasFragment,collectFragment,mosaicReady,mosaicComplete,mosaicDraft,completeMosaic};
 })();
 

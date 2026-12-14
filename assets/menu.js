@@ -6,9 +6,11 @@ let roomIndex = 0;
 let starting = !location.hash;
 const arrows = {previous:get('prevRoom'),next:get('nextRoom')};
 
-function routeToRoom(room,replay = false) {
+function routeToRoom(room) {
+  const progress = Campaign.snapshot();
+  if (!Campaign.unlocked(room,progress)) return;
   const url = new URL(room.href,location.href);
-  if (replay) url.searchParams.set('replay','1');
+  if (Campaign.canReplay(room,progress)) url.searchParams.set('replay','1');
   location.assign(url.href);
 }
 function picker() {
@@ -25,15 +27,19 @@ function picker() {
   get('roomCard').classList.toggle('complete',complete);
   const status = complete ? 'Пройдена' : !open ? 'Закрыта' : playing ? 'В процессе' : 'Доступна';
   get('roomStatus').textContent = t(status);
+  const fragment = get('roomFragment');
+  fragment.hidden = !complete || !Campaign.mosaicRooms.includes(room.id);
+  if (!fragment.hidden) {
+    const found = Campaign.hasFragment(room.id);
+    fragment.classList.toggle('found',found);
+    fragment.textContent = t(found ? 'Фрагмент найден' : 'Фрагмент не найден');
+  }
   get('pickerTitle').textContent = t(room.title);
   get('roomCaption').textContent = open ? t(room.caption) : t('Откроется после комнаты {0}.',String(roomIndex).padStart(2,'0'));
   const play = get('playRoom');
   play.disabled = !open;
   play.textContent = t(!open ? 'Закрыта' : playing ? 'Продолжить' : complete ? 'Сыграть заново' : 'Войти');
-  play.onclick = () => {
-    const current = Campaign.snapshot();
-    if (Campaign.unlocked(room,current)) routeToRoom(room,complete && !playing);
-  };
+  play.onclick = () => routeToRoom(room);
   arrows.previous.disabled = roomIndex === 0;
   arrows.next.disabled = roomIndex === rooms.length-1;
 }
@@ -46,7 +52,7 @@ function refreshHome() {
     if (current) routeToRoom(current);
   };
 }
-let mosaicOrder = Campaign.mosaicDraft();
+let mosaicOrder;
 let mosaicPick = -1;
 function mosaic() {
   const complete = Campaign.mosaicComplete();
@@ -72,7 +78,10 @@ function mosaic() {
   }));
   get('mosaicHelp').hidden=complete;
   get('openArchive').hidden=!complete;
-  get('openArchive').onclick=()=>routeToRoom(archive,Campaign.snapshot().completed.has(archive.id));
+  const progress = Campaign.snapshot();
+  get('openArchive').textContent = t(Campaign.freshProgress(archive,progress) ? 'Продолжить' :
+    Campaign.canReplay(archive,progress) ? 'Сыграть заново' : 'Открыть архив');
+  get('openArchive').onclick=()=>routeToRoom(archive);
 }
 function caseElement(tag, value) {
   const element = document.createElement(tag);
@@ -210,6 +219,8 @@ function route(focus = true) {
   } else if (screen === 'casefile') {
     renderCaseFile(id);
   } else if (screen === 'mosaic') {
+    mosaicOrder = Campaign.mosaicDraft();
+    mosaicPick = -1;
     mosaic();
   }
   if (!focus) return;

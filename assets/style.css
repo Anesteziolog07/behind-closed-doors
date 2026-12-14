@@ -5,7 +5,7 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 button:focus-visible{outline:2px solid #ffd999;outline-offset:4px}
 button:disabled{cursor:default;opacity:.48}
 [hidden]{display:none!important}
-.game{position:relative;min-height:540px;height:100vh;height:100svh;display:grid;grid-template-rows:auto minmax(0,1fr) auto;isolation:isolate;background:radial-gradient(ellipse at 45% 43%,#395b5a 0%,#264346 43%,#14272d 76%,#0d1b20 100%)}
+.game{position:relative;height:100vh;height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto;isolation:isolate;background:radial-gradient(ellipse at 45% 43%,#395b5a 0%,#264346 43%,#14272d 76%,#0d1b20 100%)}
 .top,.bottom{z-index:2;display:flex;justify-content:space-between;align-items:center;gap:18px;padding:17px clamp(18px,4vw,60px);background:var(--bg)}
 .top{border-bottom:1px solid #345051}
 .brand,.top nav{display:flex;align-items:center;gap:12px}
@@ -57,6 +57,7 @@ nav{flex:none}
 .modal{max-width:min(440px,calc(100% - 30px));padding:24px;overflow:auto}
 .modal::backdrop{background:#081317ae}
 .modal h2{margin:8px 0 12px}
+.modal h2:focus{outline:none}
 .modal p{margin-bottom:15px;color:#d7e1da;white-space:pre-line}
 .modal-photo{width:calc(100% + 48px);height:155px;display:block;object-fit:cover;margin:-24px -24px 18px}
 @media(max-width:760px){
@@ -71,7 +72,7 @@ nav{flex:none}
 }
 @media(max-width:360px){.brand-mark{display:none}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important}}
-.keyboard-targets{position:absolute;inset:0;pointer-events:none}
+.keyboard-targets{position:absolute;inset:0;pointer-events:none;overflow:clip}
 .keyboard-target{position:absolute;left:0;top:0;pointer-events:none;opacity:0;transform:translate(-50%,-50%);white-space:nowrap}
 .keyboard-target:focus-visible{opacity:1;border:1px solid #e0ba80;border-radius:5px;background:#17282c;color:#fff0d5;padding:6px 9px;z-index:2}
 .rooms-link{text-decoration:none;white-space:nowrap}
@@ -89,6 +90,7 @@ body.greenhouse{--ink:#f3edd4;--sub:#c0c7b4;--gold:#ead39c;--bg:#1a2722}
 
 .back-inspect{position:absolute;top:12px;left:12px;z-index:2;min-height:44px;background:#172b30f0;box-shadow:0 3px 14px #06141670;font-weight:650}
 .back-inspect span{font-size:1.55rem;line-height:1}
+#fragmentStatus{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);pointer-events:none;max-width:95%;width:max-content;padding:6px 12px;border:1px solid #dcb67d;border-radius:8px;background:#172b30f5;color:#ffdfa9;font-size:.8rem;text-align:center}
 .window-view{position:absolute;inset:0;z-index:3;overflow:hidden;background:#1a3037;pointer-events:none}
 .window-view img,.window-view canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .window-view img{object-position:center 42%;transform:scale(1.09)}
@@ -100,4 +102,37 @@ body.greenhouse{--ink:#f3edd4;--sub:#c0c7b4;--gold:#ead39c;--bg:#1a2722}
 .game.exit-flight{grid-template-rows:0 minmax(0,1fr) 0}
 .game.exit-flight .top,.game.exit-flight .bottom,.game.exit-flight .back-inspect{visibility:hidden}
 .game.exit-flight .window-view:after{box-shadow:inset 0 0 72px #091a2050}
-.visually-hidden{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.visually-hidden{position:absolute;top:0;left:0;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(max-width:360px){
+  .top{padding:8px;gap:4px}
+  .top .utility{padding-inline:5px}
+  .top h1{font-size:1.04rem}
+  .archive .rooms-link{max-width:84px;white-space:normal;text-align:center;line-height:1.15}
+  .modal{padding:16px}
+  .modal-photo{width:calc(100% + 32px);margin:-16px -16px 12px;height:120px}
+}
+@media(max-height:539px) and (orientation:landscape){
+  .game:not(.exit-flight){
+    --rail:98px;
+    grid-template-columns:var(--rail) minmax(0,1fr) var(--rail);
+    grid-template-rows:minmax(0,1fr);
+    padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)
+  }
+  .top,.bottom{display:flex;flex-direction:column;justify-content:center;gap:6px;padding:4px;background:none;border:0}
+  .top{padding-top:52px}
+  .brand{display:none}
+  .top nav{flex-direction:column;gap:5px}
+  .top .utility,.back-inspect{min-height:40px;padding-inline:5px}
+  .rooms-link,.back-inspect{width:calc(var(--rail) - 8px);white-space:normal;text-align:center;line-height:1.1;font-size:.78rem}
+  .stage{overflow:visible;z-index:3}
+  .back-inspect{top:5px;left:calc(4px - var(--rail))}
+  .inventory{flex-direction:column;gap:4px;margin:0}
+  .items{display:grid;grid-template-columns:repeat(2,42px);gap:4px;padding:1px}
+  .item{width:42px;height:42px;border-radius:10px}
+  .item:only-child{grid-column:1/3;justify-self:center}
+  .room-controls{gap:4px}
+  .room-controls .square,.sound-toggle,.inventory-inspect{width:42px;min-height:40px;height:40px}
+  .stage.inspecting~.bottom .room-controls{display:none}
+  .game.exit-flight .top,.game.exit-flight .bottom{display:none}
+  .game.exit-flight .stage{grid-row:2}
+}

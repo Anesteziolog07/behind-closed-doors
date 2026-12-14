@@ -92,8 +92,11 @@ const signal = [1, 0, 2];
 const cabinetCode = [2, 6, 4];
 const doorway = [2.94,1.37,-.72];
 const windowWeather = 'rain';
-const fixedInspections = ['porthole','chart','cabinet','screen','relay','exit','coastalPrint'];
+const fixedInspections = ['porthole','chart','cabinet','screen','relay','exit','coastalPrint','signalNote'];
 const inspectionForeground = {
+  desk:['projector','projectorLens','projectorDisk'],
+  signalNote:['projector','projectorLens','projectorDisk'],
+  case:['cabinet','cabinetBack','lens','cat'],
   exit:['projector','projectorLens','projectorDisk','cat','stool','desk','drawer','disk','lamp'],
 };
 const decorActions = {
@@ -125,20 +128,21 @@ const inventory = {
   key: ['Ключ','exit','won'],
 };
 const inspectionSizes = {
-  desk:[.91,.54], chart:[1.00,.58], porthole:[1.03,.86],
+  desk:[.91,.64], signalNote:[.162,.125], chart:[1.00,.58], porthole:[1.03,.86],
   cabinet:[.89,.74], projector:[.50,.50], screen:[1.11,.63],
-  case:[.87,.74], exit:[1.11,1.60], lamp:[.46,.46], radio:[.42,.34], relay:[.55,.60], coastalPrint:[.42,.33],
+  case:[.87,1.03], exit:[1.11,1.60], lamp:[.46,.46], radio:[.42,.34], relay:[.55,.60], coastalPrint:[.42,.33],
 };
-const inspectionAngles = {projector:.61,relay:-Math.PI/2,porthole:0,exit:-Math.PI/2};
-const inspectionElevations = {desk:12,chart:2.5,porthole:3.0,cabinet:3.6,
-  projector:8.9,screen:2.6,case:8.3,exit:0,lamp:7.8,radio:3.4,relay:0,coastalPrint:0};
+const inspectionAngles = {signalNote:.15,case:Math.PI,projector:.61,relay:-Math.PI/2,porthole:0,exit:-Math.PI/2};
+const inspectionElevations = {desk:12,signalNote:145,chart:2.5,porthole:3.0,cabinet:3.6,
+  projector:8.9,screen:2.6,case:6.4,exit:0,lamp:7.8,radio:3.4,relay:0,coastalPrint:0};
 const inspectionClues = {
   chart:() => 'От открытого моря к берегу расположены бакены 2, 6 и 4.',
   cabinet:() => !game.cabinet ? 'От дальнего бакена к берегу.' : '',
   screen:() => game.lit ? 'Волна, круг, ромб.' : 'Без сигнала.',
 };
 const stations = {
-  desk: ['Верстак', [1.34,.85,-1.06], 'north', ['desk','drawer','disk']],
+  desk: ['Верстак', [1.34,.85,-1.06], 'north', ['desk','drawer','disk'],['signalNote']],
+  signalNote: ['СИГНАЛ', [1.06,.901,-.93], 'north', ['signalNote']],
   chart: ['Карта бакенов', [.94,2.13,-2.47], 'north', ['chart']],
   porthole: ['Иллюминатор', [-1.75,2.12,-2.39], 'north', ['porthole']],
   cabinet: ['Шкаф смотрителя', [-2.45,1.81,-.46], 'west', ['cabinet','cabinetBack','lens']],
@@ -273,6 +277,7 @@ function makeArt() {
     ])}));
   note.rotation.set(-Math.PI/2,0,.15);
   note.position.set(1.06,.901,-1.61);
+  groups.signalNote = note;
   groups.drawer.add(note);
   const exitPlate = canvasTexture(224,96,(ctx,w,h) =>
     printLine(ctx,Locale.current()==='ru' ? 'ВЫХОД' : t('ДВЕРЬ'),w/2,h/2,49,'#eed49d'));
@@ -346,6 +351,8 @@ const relayLamps = [];
 const doorLatches = [];
 function updateRoom() {
   paintDigits();
+  groups.signalNote.visible = game.drawer;
+  focusPositions.case.y = game.chest ? 1.04 : .71;
   lampBulb.material.color.set(game.lampOff ? 0x887866 : 0xffe2a6);
   radioIndicator.material.color.set(game.radioOn ? 0xf59e63 : 0x4b3930);
   if (sign) sign.visible = game.lit;
@@ -391,7 +398,7 @@ function updateModels(ease) {
     approach(radioPivot.rotation,'x',game.radioOn ? 1.16 : 0,ease),
     approach(groups.drawer.position,'z',game.drawer ? .68 : 0,ease),
     approach(doorPivot.rotation,'y',game.won ? 1.48 : 0,ease),
-    approach(lidPivot.rotation,'x',game.chest ? 1.12 : 0,ease),
+    approach(lidPivot.rotation,'x',game.chest ? 1.56 : 0,ease),
     approach(cabinetPivot.rotation,'y',game.cabinet ? 1.23 : 0,ease),
     ...doorLatches.map((latch,index) => approach(latch.position,'y',
       latchOrder.indexOf(index)<game.latchStage ? 1.64 : 1.52,ease)),
@@ -533,18 +540,31 @@ function prepareStormDetails() {
     light.rotation.z = Math.PI/2;
     relayLamps.push(material);
   }
-  const scroll = new THREE.Mesh(new THREE.PlaneGeometry(.61,.33),new THREE.MeshBasicMaterial({
-    map:paperTexture('ЗАСОВЫ',['II   →   III   →   I']),
-  }));
-  scroll.position.set(-1.78,.698,2.03);
-  scroll.rotation.x = Math.PI/2;
+  const instructions = canvasTexture(512,238,(ctx,w,h)=>{
+    ctx.fillStyle = '#edd7aa';
+    ctx.fillRect(0,0,w,h);
+    ctx.strokeStyle = '#896538';
+    ctx.lineWidth = 5;
+    ctx.strokeRect(10,10,w-20,h-20);
+    printLine(ctx,'ЗАСОВЫ',w/2,61,44,'#634127');
+    printLine(ctx,'II → III → I',w/2,151,82,'#1b2b30');
+  });
+  const scroll = new THREE.Mesh(new THREE.PlaneGeometry(.86,.40),
+    new THREE.MeshBasicMaterial({map:instructions.texture}));
+  scroll.position.set(-1.72,.698,1.98);
+  scroll.rotation.set(Math.PI/2,0,Math.PI);
   groups.caseLid.add(scroll);
-  hidePaintingFragment('case',groups.caseLid,[-2.25,.693,2.1],'down',()=>game.chest);
+  const piece = hidePaintingFragment('case',groups.caseLid,[-2.29,.693,2.1],'down',()=>game.chest);
+  piece.rotation.y = Math.PI;
   for (const [i,z] of [-1.09,-.72,-.35].entries()) {
     detailBox(groups.exit,[.07,.27,.25],enamel,[2.813,1.60,z]);
     doorLatches.push(detailBox(groups.exit,[.09,.075,.19],brass,[2.757,1.52,z]));
-    const art = canvasTexture(92,64,(ctx,w,h) => printLine(ctx,['I','II','III'][i],w/2,h/2,45,'#f8deb4'));
-    plaque('exit',[2.765,1.695,z],.18,.098,-Math.PI/2,art.texture);
+    const art = canvasTexture(132,76,(ctx,w,h) => {
+      ctx.fillStyle = '#213439';
+      ctx.fillRect(0,0,w,h);
+      printLine(ctx,['I','II','III'][i],w/2,h/2,63,'#ffe7b3');
+    });
+    plaque('exit',[2.742,1.706,z],.255,.147,-Math.PI/2,art.texture);
   }
   const cat = roomGroup('cat');
   cat.position.set(-1.61,.054,-.51);
@@ -771,7 +791,8 @@ const stageRoom = Campaign.rooms.find(room => room.id === roomId);
 const storageKey = stageRoom.saveKey;
 const roomReturn = byId('roomMenu');
 const progress = Campaign.snapshot();
-const replay = new URLSearchParams(location.search).get('replay') === '1' && progress.completed.has(roomId);
+const replayRequested = new URLSearchParams(location.search).get('replay') === '1';
+const replay = replayRequested && Campaign.canReplay(stageRoom,progress);
 const levelAllowed = location.protocol === 'file:' || Campaign.unlocked(stageRoom,progress);
 let game = newGame();
 if (!replay && progress.levels[roomId]) game = {...game,...progress.levels[roomId]};
@@ -892,7 +913,8 @@ function inspect(id) {
   byId('left').disabled = byId('right').disabled = true;
   const name = id === 'held' ? inventory[selected][0] : stations[id][0];
   const clue = inspectionClues[id]?.();
-  byId('inspectionName').textContent = [t(name),t(clue),t('Перетяни или нажми стрелку, чтобы повернуть.')].filter(Boolean).join(' ');
+  byId('inspectionName').textContent = [t(name),t(clue),
+    canRotateInspection(id) && t('Перетяни или нажми стрелку, чтобы повернуть.')].filter(Boolean).join(' ');
   stage.classList.add('inspecting');
 }
 function closeInspect(restoreFocus = false) {
@@ -921,6 +943,7 @@ byId('close').onclick = () => closeInspect(true);
 function showModal(title, description, buttons, photo = false) {
   const heading = document.createElement('h2');
   heading.id = 'modalTitle';
+  heading.tabIndex = -1;
   heading.textContent = t(title);
   const p = document.createElement('p');
   p.textContent = t(description);
@@ -937,7 +960,9 @@ function showModal(title, description, buttons, photo = false) {
   }
   modal.setAttribute('aria-labelledby', heading.id);
   if (!modal.open) modal.showModal();
-  else actions.querySelector('button')?.focus({preventScroll:true});
+  // Focusing the first action scrolls past the beginning of long documents.
+  heading.focus({preventScroll:true});
+  modal.scrollTop = 0;
 }
 function reset() {
   endExitFlight();
@@ -965,7 +990,8 @@ function nextRoomAction() {
   }
   return next ? [action('Следующая комната',() => {
     if (Campaign.unlocked(next,Campaign.snapshot())) location.assign(next.href);
-  })] : Campaign.mosaicReady() ? [action('Собрать панно',() => location.assign(roomReturn.href.split('#')[0]+'#mosaic'))] : [];
+  })] : Campaign.mosaicReady() ? [action(Campaign.mosaicComplete() ? 'Тайное панно' : 'Собрать панно',
+    () => location.assign(roomReturn.href.split('#')[0]+'#mosaic'))] : [];
 }
 function renderKeyBalance() {
   const {balance} = HintKeys.snapshot();
@@ -1171,7 +1197,11 @@ function hidePaintingFragment(station,parent,position,facing='down',available=()
     if (Campaign.hasFragment(roomId)) {
       tile.visible = false;
       playEffect('bell');
-      byId('inventoryStatus').textContent = t('Найден фрагмент панно');
+      const progress = byId('fragmentStatus');
+      const count = Campaign.mosaicRooms.filter(Campaign.hasFragment).length;
+      progress.textContent = t('Найден фрагмент панно')+' · '+count+' / '+Campaign.mosaicRooms.length;
+      progress.hidden = false;
+      setTimeout(()=>{progress.hidden=true},1900);
       needsShadow = true;
     }
   },()=>tile.visible && available());
@@ -1364,6 +1394,9 @@ function stopDrag(event, canceled) {
   canvas.classList.remove('dragging');
 }
 canvas.addEventListener('pointerup', event => stopDrag(event,false));
+// A tap is handled on pointerup. A synthetic click at the same coordinates
+// could otherwise activate a button in a dialog that has just opened.
+canvas.addEventListener('touchend',event => event.preventDefault(),{passive:false});
 canvas.addEventListener('pointercancel', event => stopDrag(event,true));
 canvas.addEventListener('lostpointercapture', event => {
   if (drag?.id === event.pointerId || fingers.has(event.pointerId)) stopDrag(event,true);
@@ -1414,8 +1447,29 @@ function pickFrom(x,y) {
   }
   return null;
 }
+function nearbyControl(x,y) {
+  // Only extend the hit area of a visible control. A fragment on the back of
+  // a model must stay unreachable until the player turns it over.
+  const rect = canvas.getBoundingClientRect();
+  let nearest = null, distance = 21;
+  for (const control of objectControls) {
+    if (control.station !== inspected || !control.enabled()) continue;
+    controlBounds.setFromObject(control.node).getCenter(point).project(camera);
+    const px = rect.left + (point.x+1)*rect.width/2;
+    const py = rect.top + (1-point.y)*rect.height/2;
+    const delta = Math.hypot(x-px,y-py);
+    if (delta < distance && document.elementFromPoint(px,py) === canvas && pickFrom(px,py) === control) {
+      nearest = control;
+      distance = delta;
+    }
+  }
+  return nearest;
+}
 function hitTest(event) {
-  const hit = pickFrom(event.clientX,event.clientY);
+  let hit = pickFrom(event.clientX,event.clientY);
+  if (inspected && event.pointerType === 'touch' && (!hit || hit.node === groups[inspected])) {
+    hit = nearbyControl(event.clientX,event.clientY) ?? hit;
+  }
   if (!hit) return;
   if (typeof hit === 'string' && decorActions[hit]) {
     decorActions[hit]();
@@ -1480,12 +1534,11 @@ function plaque(parent, position, w, h, direction, texture) {
   groups[parent].add(plate);
   return plate;
 }
-function printLine(ctx, chars, x, y, size, ink) {
+function printLine(ctx, chars, x, y, size, ink, width = Math.min(x,ctx.canvas.width-x)*1.92) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.font = '700 ' + size + 'px Georgia';
   ctx.fillStyle = ink;
-  const width = Math.min(x,ctx.canvas.width-x)*1.92;
   ctx.fillText(t(chars),x,y,width);
 }
 function paperTexture(title,lines) {
@@ -1706,6 +1759,7 @@ function animate(time = performance.now()) {
 }
 const windowState = {angle,pitch:Math.atan2(8.5,11.5)};
 async function setup() {
+  if (stageRoom.bonus) roomReturn.textContent = 'Тайное панно';
   Locale.apply(document.body);
   document.title = t(stageRoom.title)+' — '+t('За закрытой дверью');
   const description = document.querySelector('meta[name=description]');
@@ -1795,8 +1849,12 @@ async function setup() {
     Campaign.storeVisit(roomId);
     update();
     settleHintReward();
-    if (replay) {
-      try { history.replaceState(null,'',location.pathname+location.hash); } catch {}
+    if (replayRequested) {
+      try {
+        const url = new URL(location.href);
+        url.searchParams.delete('replay');
+        history.replaceState(null,'',url.href);
+      } catch {}
     }
     byId('loading').hidden = true;
     animate();

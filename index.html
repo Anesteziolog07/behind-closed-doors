@@ -90,7 +90,11 @@
       <div class="picker-frame">
         <button id="prevRoom" class="arrow" type="button" aria-label="Предыдущая комната">‹</button>
         <article class="room-card" id="roomCard" aria-live="polite">
-          <div class="room-art"><img id="roomPreview" alt=""><span class="lock-marker" aria-hidden="true"></span></div>
+          <div class="room-art">
+            <img id="roomPreview" alt="">
+            <span class="lock-marker" aria-hidden="true"></span>
+            <span id="roomFragment" hidden></span>
+          </div>
           <div class="room-copy">
             <span class="room-status" id="roomStatus"></span>
             <h2 id="pickerTitle" tabindex="-1"></h2>

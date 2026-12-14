@@ -51,6 +51,8 @@ button:disabled,.menu-button.primary:disabled{background:#20343b;color:#a6b0ac;b
 .lock-marker{display:none;position:absolute;width:18px;height:13px;border:1px solid #f4dfb9;border-radius:3px;background:#18272e}
 .lock-marker::before{content:'';position:absolute;left:4px;right:4px;height:8px;top:-8px;border:1px solid #f4dfb9;border-bottom:0;border-radius:5px 5px 0 0}
 .room-card.locked .lock-marker{display:block}
+#roomFragment{position:absolute;bottom:8px;right:8px;max-width:calc(100% - 16px);border:1px solid #e8c48680;border-radius:6px;padding:4px 8px;font-size:.73rem;font-weight:600;background:#162c32ef;color:#ffdc94}
+#roomFragment.found{border-color:#a2d9bf85;color:#b6f0d7}
 .room-copy{padding:14px 15px 11px;display:grid;gap:6px}
 .room-status{display:inline-block;justify-self:start;color:#e3c18d;font-size:.76rem;font-weight:650}
 .room-card.complete .room-status{color:#ffdc94}

@@ -758,7 +758,8 @@ const stageRoom = Campaign.rooms.find(room => room.id === roomId);
 const storageKey = stageRoom.saveKey;
 const roomReturn = byId('roomMenu');
 const progress = Campaign.snapshot();
-const replay = new URLSearchParams(location.search).get('replay') === '1' && progress.completed.has(roomId);
+const replayRequested = new URLSearchParams(location.search).get('replay') === '1';
+const replay = replayRequested && Campaign.canReplay(stageRoom,progress);
 const levelAllowed = location.protocol === 'file:' || Campaign.unlocked(stageRoom,progress);
 let game = newGame();
 if (!replay && progress.levels[roomId]) game = {...game,...progress.levels[roomId]};
@@ -879,7 +880,8 @@ function inspect(id) {
   byId('left').disabled = byId('right').disabled = true;
   const name = id === 'held' ? inventory[selected][0] : stations[id][0];
   const clue = inspectionClues[id]?.();
-  byId('inspectionName').textContent = [t(name),t(clue),t('Перетяни или нажми стрелку, чтобы повернуть.')].filter(Boolean).join(' ');
+  byId('inspectionName').textContent = [t(name),t(clue),
+    canRotateInspection(id) && t('Перетяни или нажми стрелку, чтобы повернуть.')].filter(Boolean).join(' ');
   stage.classList.add('inspecting');
 }
 function closeInspect(restoreFocus = false) {
@@ -908,6 +910,7 @@ byId('close').onclick = () => closeInspect(true);
 function showModal(title, description, buttons, photo = false) {
   const heading = document.createElement('h2');
   heading.id = 'modalTitle';
+  heading.tabIndex = -1;
   heading.textContent = t(title);
   const p = document.createElement('p');
   p.textContent = t(description);
@@ -924,7 +927,9 @@ function showModal(title, description, buttons, photo = false) {
   }
   modal.setAttribute('aria-labelledby', heading.id);
   if (!modal.open) modal.showModal();
-  else actions.querySelector('button')?.focus({preventScroll:true});
+  // Focusing the first action scrolls past the beginning of long documents.
+  heading.focus({preventScroll:true});
+  modal.scrollTop = 0;
 }
 function reset() {
   endExitFlight();
@@ -952,7 +957,8 @@ function nextRoomAction() {
   }
   return next ? [action('Следующая комната',() => {
     if (Campaign.unlocked(next,Campaign.snapshot())) location.assign(next.href);
-  })] : Campaign.mosaicReady() ? [action('Собрать панно',() => location.assign(roomReturn.href.split('#')[0]+'#mosaic'))] : [];
+  })] : Campaign.mosaicReady() ? [action(Campaign.mosaicComplete() ? 'Тайное панно' : 'Собрать панно',
+    () => location.assign(roomReturn.href.split('#')[0]+'#mosaic'))] : [];
 }
 function renderKeyBalance() {
   const {balance} = HintKeys.snapshot();
@@ -1158,7 +1164,11 @@ function hidePaintingFragment(station,parent,position,facing='down',available=()
     if (Campaign.hasFragment(roomId)) {
       tile.visible = false;
       playEffect('bell');
-      byId('inventoryStatus').textContent = t('Найден фрагмент панно');
+      const progress = byId('fragmentStatus');
+      const count = Campaign.mosaicRooms.filter(Campaign.hasFragment).length;
+      progress.textContent = t('Найден фрагмент панно')+' · '+count+' / '+Campaign.mosaicRooms.length;
+      progress.hidden = false;
+      setTimeout(()=>{progress.hidden=true},1900);
       needsShadow = true;
     }
   },()=>tile.visible && available());
@@ -1351,6 +1361,9 @@ function stopDrag(event, canceled) {
   canvas.classList.remove('dragging');
 }
 canvas.addEventListener('pointerup', event => stopDrag(event,false));
+// A tap is handled on pointerup. A synthetic click at the same coordinates
+// could otherwise activate a button in a dialog that has just opened.
+canvas.addEventListener('touchend',event => event.preventDefault(),{passive:false});
 canvas.addEventListener('pointercancel', event => stopDrag(event,true));
 canvas.addEventListener('lostpointercapture', event => {
   if (drag?.id === event.pointerId || fingers.has(event.pointerId)) stopDrag(event,true);
@@ -1401,8 +1414,29 @@ function pickFrom(x,y) {
   }
   return null;
 }
+function nearbyControl(x,y) {
+  // Only extend the hit area of a visible control. A fragment on the back of
+  // a model must stay unreachable until the player turns it over.
+  const rect = canvas.getBoundingClientRect();
+  let nearest = null, distance = 21;
+  for (const control of objectControls) {
+    if (control.station !== inspected || !control.enabled()) continue;
+    controlBounds.setFromObject(control.node).getCenter(point).project(camera);
+    const px = rect.left + (point.x+1)*rect.width/2;
+    const py = rect.top + (1-point.y)*rect.height/2;
+    const delta = Math.hypot(x-px,y-py);
+    if (delta < distance && document.elementFromPoint(px,py) === canvas && pickFrom(px,py) === control) {
+      nearest = control;
+      distance = delta;
+    }
+  }
+  return nearest;
+}
 function hitTest(event) {
-  const hit = pickFrom(event.clientX,event.clientY);
+  let hit = pickFrom(event.clientX,event.clientY);
+  if (inspected && event.pointerType === 'touch' && (!hit || hit.node === groups[inspected])) {
+    hit = nearbyControl(event.clientX,event.clientY) ?? hit;
+  }
   if (!hit) return;
   if (typeof hit === 'string' && decorActions[hit]) {
     decorActions[hit]();
@@ -1467,12 +1501,11 @@ function plaque(parent, position, w, h, direction, texture) {
   groups[parent].add(plate);
   return plate;
 }
-function printLine(ctx, chars, x, y, size, ink) {
+function printLine(ctx, chars, x, y, size, ink, width = Math.min(x,ctx.canvas.width-x)*1.92) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.font = '700 ' + size + 'px Georgia';
   ctx.fillStyle = ink;
-  const width = Math.min(x,ctx.canvas.width-x)*1.92;
   ctx.fillText(t(chars),x,y,width);
 }
 function paperTexture(title,lines) {
@@ -1693,6 +1726,7 @@ function animate(time = performance.now()) {
 }
 const windowState = {angle,pitch:Math.atan2(8.5,11.5)};
 async function setup() {
+  if (stageRoom.bonus) roomReturn.textContent = 'Тайное панно';
   Locale.apply(document.body);
   document.title = t(stageRoom.title)+' — '+t('За закрытой дверью');
   const description = document.querySelector('meta[name=description]');
@@ -1782,8 +1816,12 @@ async function setup() {
     Campaign.storeVisit(roomId);
     update();
     settleHintReward();
-    if (replay) {
-      try { history.replaceState(null,'',location.pathname+location.hash); } catch {}
+    if (replayRequested) {
+      try {
+        const url = new URL(location.href);
+        url.searchParams.delete('replay');
+        history.replaceState(null,'',url.href);
+      } catch {}
     }
     byId('loading').hidden = true;
     animate();
