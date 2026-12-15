@@ -122,9 +122,9 @@ const signal = [1, 0, 2];
 const cabinetCode = [2, 6, 4];
 const doorway = [2.94,1.37,-.72];
 const windowWeather = 'rain';
-const fixedInspections = ['porthole','chart','cabinet','screen','relay','exit','coastalPrint','signalNote'];
 const inspectionForeground = {
-  relay:['shelf','radio','radioDial','radioBooks','exit','exitFrame'],
+  relay:['lightSwitch','shelf','radio','radioDial','radioBooks','exit','exitFrame'],
+  projector:['armchair','cat'],
   case:['cabinet','cabinetBack','lens','cat','locker','books','lifeRing'],
   exit:['cat','stool','desk','drawer','disk','lamp','locker','books','armchair'],
 };
@@ -151,18 +151,19 @@ const relaySwitches = Array.from({length:9},(_,index) => {
 const stormRelays = [0,2,4,6,7].reduce((mask,index) => mask^relaySwitches[index],allRelays);
 const latchOrder = [1,2,0];
 const inventory = {
+  cell: ['Батарейка','locker','cellIn'],
   disk: ['Медный диск','projector','diskIn'],
   lens: ['Линза','projector','lensIn'],
   fuse: ['Предохранитель','projector','fuseIn'],
   key: ['Ключ','exit','won'],
 };
 const inspectionSizes = {
-  desk:[.91,.64], signalNote:[.162,.125], chart:[1.00,.58], porthole:[1.03,.86],
-  cabinet:[.89,.74], projector:[.56,.52], screen:[1.228,.818],
-  case:[.87,1.03], exit:[1.11,1.60], lamp:[.46,.46], radio:[.51,.36], relay:[.594,.874], coastalPrint:[.42,.33],
+  desk:[1.304,.79], signalNote:[.162,.125], chart:[1.00,.58], porthole:[1.03,.86],
+  cabinet:[.973,.74], projector:[.669,.576], screen:[1.228,.818],
+  case:[.87,1.03], exit:[1.11,1.60], lamp:[.46,.46], radio:[.59,.41], relay:[.594,.874], coastalPrint:[.42,.33],
 };
-const inspectionAngles = {signalNote:.15,case:Math.PI,radio:-Math.PI/2+.065,projector:.76,screen:Math.PI,relay:-Math.PI/2+.033,porthole:0,exit:-Math.PI/2};
-const inspectionElevations = {desk:12,signalNote:145,chart:2.5,porthole:3.0,cabinet:3.6,
+const inspectionAngles = {desk:0,cabinet:Math.PI/2,chart:0,signalNote:.15,case:Math.PI,radio:-Math.PI/2,projector:.76,screen:Math.PI,relay:-Math.PI/2+.033,porthole:0,exit:-Math.PI/2};
+const inspectionElevations = {desk:9.83,signalNote:145,chart:2.5,porthole:3.0,cabinet:3.6,
   projector:6.25,screen:.62,case:6.4,exit:0,lamp:7.8,radio:2.1,relay:.62,coastalPrint:0};
 const inspectionClues = {
   chart:() => 'От открытого моря к берегу расположены бакены 2, 6 и 4.',
@@ -170,7 +171,7 @@ const inspectionClues = {
   screen:() => game.lit ? 'Волна, круг, ромб.' : 'Без сигнала.',
 };
 const stations = {
-  desk: ['Верстак', [1.34,.85,-1.06], 'north', ['desk','drawer','disk'],['signalNote']],
+  desk: ['Верстак', [1.34,.974,-1.624], 'north', ['desk','drawer','disk'],['signalNote']],
   signalNote: ['СИГНАЛ', [1.06,.901,-.93], 'north', ['signalNote']],
   chart: ['Карта бакенов', [.94,2.13,-2.47], 'north', ['chart']],
   porthole: ['Иллюминатор', [-1.75,2.12,-2.39], 'north', ['porthole']],
@@ -187,6 +188,7 @@ const stations = {
   coastalPrint: ['Картина с маяком',[-.55,1.76,-2.414],'north',['coastalPrint']],
 };
 const newGame = () => ({
+  cellFound:false,cellIn:false,stoppedAt:0,
   drawer:false, diskFound:false, cabinet:false, lensFound:false, diskIn:false, lensIn:false,
   lit:false, lampOff:false, curtainsClosed:false, radioOn:false, chest:false, keyFound:false, won:false,
   fuseFound:false, fuseIn:false, settings:[1,1], relayMask:stormRelays, relayTouched:false, latchStage:0,
@@ -197,11 +199,11 @@ const calibrated = () => calibration.every((value,i) => game.settings[i] === val
 function resolvePuzzles() {
   let changed = false;
   if (!game.cabinet && cabinetCode.every((n,i) => game.digits[i] === n)) {
-    game.cabinet = true;
+    game.cabinet = true;playEffect('door');
     changed = true;
   }
   if (game.lit && !game.chest && signal.every((n,i) => game.marks[i] === n)) {
-    game.chest = true;
+    game.chest = true;playEffect('door');
     changed = true;
   }
   return changed;
@@ -220,7 +222,8 @@ function getHints() {
     [!game.diskFound, 'Осмотри верстак. Что может быть под столешницей?', 'Выдвинь ящик верстака и забери медный диск.', 'disc'],
     [!game.cabinet, 'Под замком шкафа есть табличка. Где в комнате можно узнать номера бакенов?', 'Посмотри на карту у окна и набери номера бакенов от дальнего к ближнему.', 'cabinet'],
     [!game.lensFound, 'В открытом шкафу что-то лежит.', 'Возьми линзу с полки шкафа.', 'lens'],
-    [!game.fuseFound, 'В фонаре нет предохранителя. Осмотри оборудование со всех сторон.', 'Поверни рацию и сними запасной предохранитель с задней стенки.', 'fuse'],
+    [!game.fuseFound&&!game.cellFound,'На нижней дверце шкафа есть знак батарейки.','Открой крышку под циферблатом настенных часов и возьми батарейку.','cell'],
+    [!game.fuseFound,'Внизу платяного шкафа лежит предохранитель.','Вставь батарейку в правую нижнюю дверцу и возьми предохранитель.','fuse'],
     [!game.diskIn || !game.lensIn || !game.fuseIn, 'Рядом с ковром стоит сигнальный фонарь.', 'Установи в фонарь диск, линзу и предохранитель.', 'assemble'],
     [!game.lit && !calibrated(), 'На фонаре два регулятора. Смотритель записал их положения рядом с рабочим местом.', 'Посмотри снизу на подставку настольной лампы. Выставь на фонаре канал 2 и фильтр 3.', 'calibrate'],
     [game.relayMask!==allRelays,'Проверь питание у двери. Одна кнопка меняет несколько ламп.','Зажги все девять ламп. Нажатие переключает выбранную лампу и соседние по вертикали и горизонтали.','relay'],
@@ -249,6 +252,7 @@ let fittedFuse;
 let powerSwitch;
 const settingArt = [];
 function heldModel(item) {
+  if(item==='cell')return clockCell;
   return item === 'fuse' ? spareFuse : groups[item];
 }
 function numberTexture() {
@@ -302,7 +306,7 @@ function makeArt() {
   plaque('cabinet',[-2.473,1.505,-.46],.88,.18,Math.PI/2,cabinetClue.texture);
   const note = new THREE.Mesh(new THREE.PlaneGeometry(.276,.199),
     new THREE.MeshBasicMaterial({map:paperTexture('СИГНАЛ',[
-      'Линза собирает свет.','Диск задаёт рисунок.','Запасной предохранитель','закреплён на рации.','Питание — у двери.',
+      'Линза собирает свет.','Диск задаёт рисунок.','Запасной предохранитель','внизу шкафа. Батарейка — в часах.','Питание — у двери.',
     ])}));
   note.rotation.set(-Math.PI/2,0,.15);
   note.position.set(1.06,.901,-1.61);
@@ -367,8 +371,7 @@ let cabinetPivot;
 let radioPivot;
 let lampLight;
 let lampBulb;
-let curtainLeft;
-let curtainRight;
+let curtainPosition,clockCell;
 let outsideLight;
 let moonRay;
 let radioScale;
@@ -380,13 +383,15 @@ const doorLatches = [];
 function updateRoom() {
   paintDigits();
   groups.signalNote.visible = game.drawer;
-  focusPositions.case.y = game.chest ? 1.04 : .71;
+  focusPositions.desk.z=game.drawer?-1.26:-1.624;
+  focusPositions.case.y = game.chest&&!game.chestShut ? .89 : .61;
   lampBulb.material.color.set(game.lampOff ? 0x887866 : 0xffe2a6);
   paintRadioScale();
   if (sign) sign.visible = game.lit;
   if (outside) outside.visible = game.won;
   updateRelay();
   spareFuse.visible = !game.fuseFound;
+  clockCell.visible=!game.cellFound;
   fittedFuse.visible = game.fuseIn;
   paintPowerSwitch();
   settingArt.forEach(({ctx,w,h,texture},index) => {
@@ -401,8 +406,6 @@ function updateRoom() {
 function updateModels(ease) {
   const dark = workshopDim;
   lampLight.intensity = groups.lamp.visible && !game.lampOff ? 1.65 : 0;
-  const closed = game.curtainsClosed;
-  const curtainWidth = closed ? .81 : .262;
   const pressed = performance.now()<bellPressedUntil;
   const purr = performance.now()<catPurrUntil && !reducedMotion;
   if (purr || catWasPurring) {
@@ -411,9 +414,6 @@ function updateModels(ease) {
   }
   catWasPurring = purr;
   const moved = [
-    approach(curtainLeft.scale,'x',curtainWidth,ease),
-    approach(curtainRight.scale,'x',curtainWidth,ease),
-    approach(curtainRight.position,'x',closed ? -1.749 : -1.199,ease),
     approach(roomLights.ambient,'intensity',dark ? .38 : .725,ease),
     approach(roomLights.key,'intensity',dark ? .14 : .89,ease),
     approach(roomLights.fill,'intensity',dark ? .35 : .49,ease),
@@ -421,20 +421,20 @@ function updateModels(ease) {
     approach(radioPivot.rotation,'x',game.radioOn ? 1.16 : 0,ease),
     approach(groups.drawer.position,'z',game.drawer ? .68 : 0,ease),
     approach(doorPivot.rotation,'y',game.won ? 1.48 : 0,ease),
-    approach(lidPivot.rotation,'x',game.chest ? 1.56 : 0,ease),
-    approach(cabinetPivot.rotation,'y',game.cabinet ? 1.23 : 0,ease),
+    approach(lidPivot.rotation,'x',game.chest && !game.chestShut ? 1.56 : 0,ease),
+    approach(cabinetPivot.rotation,'y',game.cabinet && !game.safeShut ? 1.46 : 0,ease),
     ...doorLatches.map((latch,index) => approach(latch.position,'y',
       latchOrder.indexOf(index)<game.latchStage ? 1.64 : 1.52,ease)),
   ].some(Boolean);
-  const uncovered = 1 - THREE.MathUtils.smoothstep(curtainLeft.scale.x,.262,.81);
+  const uncovered = 1-curtainPosition();
   const lightMoved = approach(outsideLight,'intensity',(dark ? 4.1 : 2.6)*uncovered,ease);
   moonRay.material.opacity = outsideLight.intensity*.022;
   moonRay.visible = groups.porthole.visible && moonRay.material.opacity > .002;
   if (moved || lightMoved) needsShadow = true;
   groups.disk.position.z = groups.drawer.position.z;
   groups.disk.visible &&= game.drawer && !game.diskFound;
-  groups.lens.visible &&= game.cabinet && !game.lensFound;
-  groups.key.visible &&= game.chest && !game.keyFound;
+  groups.lens.visible &&= game.cabinet && !game.safeShut && !game.lensFound;
+  groups.key.visible &&= game.chest && !game.chestShut && !game.keyFound;
   groups.projectorLens.visible = game.lensIn;
   groups.projectorDisk.visible = game.diskIn;
   beam.visible = game.lit && !inspected && !exitFlight;
@@ -472,36 +472,6 @@ function applyDeckTexture() {
   }
 }
 function prepareWindow() {
-  const cloth = new THREE.MeshStandardMaterial({color:new THREE.Color(0xe4b377).convertSRGBToLinear(),roughness:.94,side:THREE.DoubleSide});
-  const fabric = new THREE.PlaneGeometry(1,1.52,40,15);
-  const vertices = fabric.attributes.position;
-  for (let i=0;i<vertices.count;i++) {
-    const x = vertices.getX(i)+.5;
-    const y = vertices.getY(i);
-    const fold = Math.sin(x*Math.PI*10);
-    const hem = Math.pow(.5-y/1.52,6) * (.023+.024*fold);
-    vertices.setXYZ(i,x,y+hem,fold*(.022+.009*(.5-y/1.52)));
-  }
-  fabric.computeVertexNormals();
-  curtainLeft = new THREE.Mesh(fabric,cloth);
-  curtainRight = new THREE.Mesh(fabric,cloth);
-  curtainLeft.position.set(-2.56,2.095,-2.337);
-  curtainRight.position.set(-1.10,2.095,-2.337);
-  curtainLeft.scale.x = curtainRight.scale.x = .17;
-  groups.porthole.add(curtainLeft,curtainRight);
-
-  const brass = new THREE.MeshStandardMaterial({color:0xaf8758,metalness:.48,roughness:.42});
-  const rail = new THREE.Mesh(new THREE.CylinderGeometry(.021,.021,1.91,12),brass);
-  rail.position.set(-1.75,2.877,-2.338);
-  rail.rotation.z = Math.PI/2;
-  groups.porthole.add(rail);
-  for (const x of [-2.705,-.795]) {
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(.041,12,8),brass);
-    cap.position.copy(rail.position);
-    cap.position.x = x;
-    groups.porthole.add(cap);
-  }
-
   const from = new THREE.Vector3(-1.70,2.09,-2.30);
   const to = new THREE.Vector3(-.72,.035,.15);
   outsideLight = new THREE.SpotLight(0xa6cfff,0,6.8,.29,.72,1.35);
@@ -526,6 +496,12 @@ function prepareModels() {
   prepareCalibration();
   prepareWindow();
   prepareStormDetails();
+  // Keep the lid, hidden fragment and key together, clear of the wardrobe.
+  const chest=partGroup(room,-.079,0,.276);
+  chest.scale.setScalar(.852);
+  chest.add(groups.case,lidPivot,groups.key);
+  focusPositions.case.x=-1.604;
+  inspectionSizes.case=[.796,.954];
   applyDeckTexture();
   lampLight = new THREE.PointLight(0xffbe72,2.2,2.5,1.8);
   lampLight.position.set(.48,1.52,-1.98);
@@ -556,7 +532,7 @@ function prepareStormDetails() {
   scroll.position.set(-1.72,.698,1.98);
   scroll.rotation.set(Math.PI/2,0,Math.PI);
   groups.caseLid.add(scroll);
-  const piece = hidePaintingFragment('case',groups.caseLid,[-2.29,.693,2.1],'down',()=>game.chest);
+  const piece = hidePaintingFragment('case',groups.caseLid,[-2.29,.693,2.1],'down',()=>game.chest&&!game.chestShut);
   piece.rotation.y = Math.PI;
   for (const [i,z] of [-1.09,-.72,-.35].entries()) {
     detailBox(groups.exit,[.07,.27,.25],enamel,[2.813,1.60,z]);
@@ -593,18 +569,15 @@ function prepareStormDetails() {
   ].map(p => new THREE.Vector3(...p)));
   detailMesh(catBody,new THREE.TubeGeometry(tailPath,20,.055,7,false),shade,[0,0,0]);
   lowOval(catBody,[-.34,.181,.263],[.025,.016,.013],shade);
-  const print = canvasTexture(430,300,(ctx,w,h) => {
-    ctx.fillStyle='#ddc49b';ctx.fillRect(0,0,w,h);
-    ctx.fillStyle='#627f7c';ctx.fillRect(24,22,w-48,h-44);
-    ctx.fillStyle='#f9c886';ctx.beginPath();ctx.arc(w*.71,h*.32,34,0,2*Math.PI);ctx.fill();
-    ctx.fillStyle='#314e56';ctx.beginPath();ctx.moveTo(24,223);ctx.lineTo(133,140);
-    ctx.lineTo(205,190);ctx.lineTo(312,150);ctx.lineTo(w-24,207);ctx.lineTo(w-24,h-22);
-    ctx.lineTo(24,h-22);ctx.fill();
-    ctx.fillStyle='#ecd2ab';ctx.fillRect(132,105,19,53);ctx.fillRect(127,99,29,12);
-  });
-  const picture = roomGroup('coastalPrint');
-  detailBox(picture,[.73,.56,.05],brass,[-.55,1.76,-2.445]);
-  plaque('coastalPrint',[-.55,1.76,-2.414],.65,.48,0,print.texture);
+  for(const sign of [-1,1]){
+    const x=-.296+.085*sign;
+    piping(catBody,[[x-.032,.247,.251],[x,.236,.264],[x+.032,.247,.254]],.008,shade);
+    for(let i=0;i<3;i++)piping(catBody,[[-.31+.075*sign,.164,.286],[-.31+.146*sign,.173+i*.012,.299],[-.31+.208*sign,.152+i*.037,.274]],.0033,cream);
+  }
+  lowOval(catBody,[-.309,.192,.288],[.022,.014,.014],roomMaterial(0x653129));
+  const picture=roomGroup('coastalPrint');
+
+  focusPositions.coastalPrint.x=-.454;
   const ceramic = roomMaterial(0xaa7357,.06,.55);
   const greens = [roomMaterial(0x567957),roomMaterial(0x3d725e),roomMaterial(0x7d9965)];
   detailMesh(groups.north,new THREE.CylinderGeometry(.247,.185,.32,20),ceramic,[-.75,.22,-2.03]);
@@ -640,10 +613,7 @@ function prepareCalibration() {
     groups[parent].add(fuse);
     return fuse;
   }
-  const clip = new THREE.Mesh(new THREE.BoxGeometry(.035,.21,.115),socketMat);
-  clip.position.set(2.984,2.218,2.065);
-  groups.radio.add(clip);
-  spareFuse = makeFuse('radio',3.024,2.218,2.065,0);
+  spareFuse=makeFuse('radio',0,0,0,Math.PI/2);
   const socket = new THREE.Mesh(new THREE.BoxGeometry(.20,.08,.046),socketMat);
   socket.position.set(.96,.915,.442);
   groups.projector.add(socket);
@@ -676,6 +646,8 @@ function prepareCalibration() {
 
 function prepareControls() {
   const box = controlBox;
+  lidControl(groups.caseLid,'case','chest','chestShut');
+  lidControl(groups.cabinet,'cabinet','cabinet','safeShut');
   bindControl(groups.drawer,'desk','Выдвинуть ящик',() => {
     game.drawer = true;
     playEffect('drawer');
@@ -688,12 +660,6 @@ function prepareControls() {
   },()=>game.drawer);
   box('disk','desk',[1.34,.915,-1.65],[.28,.070,.26],'Взять медный диск',() => take('disk'),
     () => game.drawer && !game.diskFound);
-  const switchCurtains = () => {
-    game.curtainsClosed = !game.curtainsClosed;
-    update();
-  };
-  for (const curtain of [curtainLeft,curtainRight]) bindControl(curtain,'porthole',
-    () => game.curtainsClosed ? 'Раздвинуть шторки' : 'Задвинуть шторки',switchCurtains);
   box('porthole','porthole',[-1.75,2.08,-2.417],[.83,.83,.03],'Посмотреть в окно',openWindowView,
     () => !game.curtainsClosed);
   bindRelay();
@@ -722,10 +688,9 @@ function prepareControls() {
       () => turnDigit(1),() => !game.cabinet);
   });
   box('lens','cabinet',[-2.69,1.43,-.46],[.13,.37,.38],'Взять линзу',() => take('lens'),
-    () => game.cabinet && !game.lensFound);
+    () => game.cabinet && !game.safeShut && !game.lensFound);
   box('projector','projector',[.96,1.432,.081],[.29,.085,.29],'Установить диск',() => useAt('disk'),() => held('disk'));
   box('projector','projector',[.96,1.20,.506],[.34,.35,.085],'Установить линзу',() => useAt('lens'),() => held('lens'));
-  bindControl(spareFuse,'radio','Взять предохранитель',() => take('fuse'),() => !game.fuseFound);
   box('projector','projector',[.96,.915,.463],[.20,.103,.08],'Установить предохранитель',
     () => useAt('fuse'),() => held('fuse'));
   [.699,1.219].forEach((x,i) => {
@@ -754,8 +719,8 @@ function prepareControls() {
       puzzleChanged(paintDigits);
     },() => !game.chest);
   });
-  box('key','case',[-1.83,.80,2.06],[.39,.075,.22],'Взять ключ',() => take('key'),
-    () => game.chest && !game.keyFound);
+  box('key','case',[-1.83,.605,2.06],[.39,.075,.22],'Взять ключ',() => take('key'),
+    () => game.chest && !game.chestShut && !game.keyFound);
   [-1.09,-.72,-.35].forEach((z,i) => box('exit','exit',[2.69,1.595,z],[.105,.28,.25],
     () => t('Засов {0}',['I','II','III'][i]),() => {
       game.latchStage = i===latchOrder[game.latchStage] ? game.latchStage+1 : Number(i===latchOrder[0]);
@@ -904,8 +869,7 @@ function paintPowerSwitch(){
   powerRocker.material.emissive.set(game.lit?0x064935:0x390400);
 }
 function buildInstruments(){
-  // Radio bezel faces west. The full front accepts taps, the spare fuse
-  // remains independently accessible only when looking at the back.
+  // The full face and tuning knob are a single radio control.
   game.radioOn=false;
   furnitureReset.push(endBroadcast);
   addEventListener('pagehide',endBroadcast);
@@ -944,7 +908,7 @@ function buildInstruments(){
 }
 
 function keeperWardrobe(){
-  const locker=furnishingStation('locker','Платяной шкаф','west',[-2.81,1.66,1.674],Math.PI/2,[1.15,1.42],1.2);
+  const locker=furnishingStation('locker','Платяной шкаф','west',[-2.81,1.66,1.674],Math.PI/2,[1.057,1.692],.57);
   interiorGestures.add('locker');
   inspectionForeground.locker=['case','caseLid','key'];
   const {oak,dark,brass,patina}=timber;
@@ -954,14 +918,9 @@ function keeperWardrobe(){
   for(const y of [-.941,1.105])block(locker,0,y,.045,1.64,.104,.57,oak,.02);
   block(locker,0,1.186,.04,1.704,.068,.603,dark,.018);
   block(locker,0,1.151,.321,1.658,.02,.025,brass);
+
   block(locker,0,.68,.044,.026,1.434,.026,brass).rotation.z=Math.PI/2;
-  block(locker,-.698,-1.286,.021,.083,.664,.472,dark);
-  block(locker,-.315,-1.285,-.011,.69,.661,.398,oak,.016);
-  for(const y of [-1.422,-1.126]){
-    block(locker,-.32,y,.203,.638,.26,.061,patina,.013);
-    block(locker,-.32,y,.246,.161,.033,.021,brass,.009);
-  }
-  block(locker,.74,-1.286,.02,.076,.63,.44,oak);
+  lockerBase(locker);
   const fittings=partGroup(locker,0,-.8,0);
   for(const x of [-.54,-.27]){
     block(fittings,x,.004,.045,.216,.209,.264,0x603825,.054);
@@ -970,14 +929,8 @@ function keeperWardrobe(){
     block(fittings,x,-.122,.087,.237,.034,.31,0x2a2022,.012);
   }
   for(const [x,y,a] of [[.352,-.034,0],[.345,.077,.07]])block(fittings,x,y,.048,.58,.103,.38,a?0xd4b885:0x516961,.046).rotation.y=a;
-  let open=false, split=-1, sliding=null;
+  let split=-1,sliding=null;
   const doors=[],coats=[];
-  function setOpen(value){
-    if(value===open)return;
-    open=value;
-    playEffect(open?'door':'door-close');
-    needsShadow=true;
-  }
   // The door slab, reliefs, escutcheon and handle all share the hinge.
   for(const s of [-1,1]){
     const hinge=partGroup(locker,s*.733,.055,.286);
@@ -991,24 +944,27 @@ function keeperWardrobe(){
     block(door,-s*.282,-.134,.063,.071,.284,.037,dark,.008);
     piping(door,[[-s*.282,-.029,.064],[-s*.282,-.055,.129],[-s*.282,-.20,.129],[-s*.282,-.229,.064]],.022,brass);
     for(const y of [-.681,.681])spool(hinge,0,y,0,.036,.201,brass);
-    doors.push({s,hinge});
-    const control=bindControl(hinge,'locker',()=>open?'Закрыть шкаф':'Открыть шкаф',()=>setOpen(!open));
+    if(s===1)block(door,-.357,0,-.045,.049,1.897,.021,dark);
+    const leaf={s,hinge,open:false};
+    doors.push(leaf);
+    const setOpen=value=>{
+      if(leaf.open===value)return;
+      leaf.open=value;playEffect(value?'door':'door-close');needsShadow=true;
+    };
+    const control=bindControl(hinge,'locker',()=>t(leaf.open?'Закрыть шкаф':'Открыть шкаф')+' · '+(s<0?1:2),()=>setOpen(!leaf.open));
     control.slide=dx=>setOpen(Math.sign(dx)===s);
   }
   const clue=canvasTexture(512,372,(c,w,h)=>{
     c.fillStyle='#ffe0a6';c.fillRect(0,0,w,h);
     c.strokeStyle='#45524d';c.lineWidth=7;c.strokeRect(13,13,w-26,h-26);
-    c.lineJoin='round';c.lineCap='round';
-    c.beginPath();c.moveTo(132,137);c.lineTo(72,49);c.stroke();
-    c.strokeRect(88,137,334,155);
-
-    c.fillStyle='#314745';for(let i=0;i<6;i++)c.fillRect(124+18*i,175,8,56);
-    c.strokeStyle='#ac4027';c.lineWidth=11;c.strokeRect(282,170,34,90);
-    c.fillStyle='#ac4027';c.fillRect(283,166,35,27);c.fillRect(283,245,35,19);
-    c.beginPath();c.ellipse(299,214,58,72,.25,0,tau);c.stroke();
-    c.beginPath();c.moveTo(394,77);c.lineTo(356,134);c.lineTo(346,103);c.moveTo(356,134);c.lineTo(389,127);c.stroke();
+    c.beginPath();c.arc(130,131,75,0,tau);c.moveTo(130,72);c.lineTo(130,131);c.lineTo(165,132);c.stroke();
+    printLine(c,'→',252,133,67,'#ba4626');
+    c.strokeRect(320,96,122,65);c.fillRect(442,112,14,30);
+    printLine(c,'−  +',382,128,44,'#45524d',106);
+    printLine(c,'↓',385,254,110,'#ba4626');
+    printLine(c,'↓',130,254,110,'#ba4626');
   }).texture;
-  detailPlane(locker,0,-.025,-.149,.556,.411,clue,0,true).rotation.z=-.064;
+  detailPlane(locker,0,-.025,-.149,.556,.411,clue,0,true);
   const positions=[-.533,-.183,.183,.533];
   for(let i=0;i<4;i++){
     const hook=partGroup(locker,positions[i],.68,.041);
@@ -1034,7 +990,7 @@ function keeperWardrobe(){
     const control=bindControl(hook,'locker',()=>t('Подвинуть вешалку {0}',i+1),()=>{
       split=split===2?-1:2;
       playEffect('hanger');needsShadow=true;
-    },()=>open);
+    },()=>doors[hook.position.x<0?0:1].open);
     control.preview=dx=>{
       if(dx===null){sliding=null;return}
       if(!sliding)sliding=coats.map(c=>c.position.x);
@@ -1050,7 +1006,7 @@ function keeperWardrobe(){
   }
   furnishings.push(ease=>{
     let moved=false;
-    for(const {hinge,s} of doors)if(approach(hinge.rotation,'y',open?s*1.78:0,ease))moved=true;
+    for(const {hinge,s,open} of doors)if(approach(hinge.rotation,'y',open?s*1.515:0,ease))moved=true;
     for(const [i,h] of coats.entries()){
       const x=split<0?positions[i]:i<split?-.604+.182*i:.604-.182*(3-i);
       if(!sliding&&approach(h.position,'x',x,ease))moved=true;
@@ -1058,7 +1014,7 @@ function keeperWardrobe(){
     }
     return moved;
   });
-  furnitureReset.push(()=>{open=false;split=-1;sliding=null});
+  furnitureReset.push(()=>{for(const leaf of doors)leaf.open=false;split=-1;sliding=null});
 }
 
 function readingChair(){
@@ -1097,33 +1053,6 @@ function readingChair(){
   shadowAt(chair,0,.006,0,1.94,1.53);
 }
 
-function keeperClock(){
-  const {brass,dark}=timber;
-  let wind=0;
-  const node=furnishingStation('clock','Повернуть часы','north',[2.39,2.273,-2.548],0,[.4,.4],0,()=>{
-    wind++;playEffect('bell');needsShadow=true;
-  });
-  spool(node,0,0,0,.382,.123,dark).rotation.x=Math.PI/2;
-  spool(node,0,0,.068,.34,.051,brass).rotation.x=Math.PI/2;
-  const dial=canvasTexture(384,384,(c,w,h)=>{
-    c.fillStyle='#ffde9e';c.beginPath();c.arc(192,192,190,0,tau);c.fill();
-    c.translate(192,192);c.fillStyle='#47362b';
-    for(let i=0;i<60;i++){
-      c.fillRect(-2,-174,i%5?3:6,i%5?7:17);
-      c.rotate(tau/60);
-    }
-    for(let i=1;i<=12;i++)printLine(c,String(i),Math.sin(tau*i/12)*127,-Math.cos(tau*i/12)*127,35,'#312c29',54);
-  }).texture;
-  detailPlane(node,0,0,.095,.64,.64,dial,0,true);
-  for(const [a,h] of [[.98,.158],[-1.02,.224]]){
-    const hand=partGroup(node,0,0,.106);
-    block(hand,0,h*.5,0,.025,h,.013,dark,.006);
-    hand.rotation.z=a;
-    furnishings.push(ease=>approach(hand.rotation,'z',a-wind*(h>.2?tau:tau/12),ease*.46));
-  }
-  spool(node,0,0,.129,.03,.021,brass).rotation.x=Math.PI/2;
-  furnitureReset.push(()=>{wind=0});
-}
 function buildWorkshop(){
   const {oak,dark,brass,patina}=timber;
   groups.stool.visible=false;
@@ -1141,19 +1070,22 @@ function buildWorkshop(){
       block(wall,0,.12,.064,w,.138,.093,dark,.016);
     }
   }
+  landscape(groups.coastalPrint,-.43,1.76,-2.497,.56,.431,.52);
   readingChair();
   buildLibrary([2.763,1.526,1.85],'east',-Math.PI/2,.83,'radioBooks');
   keeperWardrobe();
   keeperClock();
   buildLibrary([-2.776,1.611,-2.011],'west',Math.PI/2,.83);
-  wallLamp([-.506,2.513,-2.517],'north',0);
+  wallLamp([-.408,2.513,-2.517],'north',0);
   inspectionForeground.books=['armchair','cat','locker','case','caseLid','key'];
-  inspectionForeground.cabinet=['armchair','locker','books'];
-  inspectionForeground.porthole=['armchair','books'];
+  inspectionForeground.clock=['armchair','books','cat'];
+  inspectionForeground.cabinet=['armchair','locker','books','cat'];
+  inspectionForeground.porthole=['armchair','books','coastalPrint','cat','sconce'];
   inspectionForeground.screen=['sailboat','stormLamp'];
+  inspectionForeground.radio=['relay'];
   stations.radio[4]=['radioBooks'];
   stations.radioBooks[4]=['radio'];
-  inspectionForeground.coastalPrint=['armchair','books'];
+  inspectionForeground.coastalPrint=['armchair','books','porthole','sconce'];
   workshopDetails();
   const west=partGroup(groups.west,-2.779,0,-.46,Math.PI/2);
   // A continuous walnut surround connects the wall safe to the low sideboard.
@@ -1174,6 +1106,16 @@ function buildWorkshop(){
   stormLantern();
   coastalScreen();
   const desk=groups.desk;
+  const ledger=canvasTexture(512,280,(c,w,h)=>{
+    c.strokeStyle='#7b776280';c.lineWidth=2;
+    for(let i=0;i<6;i++)c.strokeRect(17,17+i*41,w-34,41);
+    for(const x of [128,257,386]){c.beginPath();c.moveTo(x,18);c.lineTo(x,263);c.stroke()}
+    for(let i=0;i<6;i++)for(let j=0;j<4;j++){
+      c.fillStyle=j===1?'#8b4b35':'#31464c';
+      c.fillRect(33+j*122,33+i*41,61+18*Math.sin(i+j*3),5);
+    }
+  }).texture;
+  detailPlane(desk,1.59,1.138,-2.059,.552,.211,ledger).rotation.x=-Math.PI/2;
   block(desk,1.276,1.116,-1.902,1.449,.005,.722,0x225256,.002);
   for(const x of [.28,2.421])for(const y of [.177,.922])
     block(desk,x,y,-1.568,.187,.055,.189,brass,.012);
@@ -1197,16 +1139,30 @@ function buildWorkshop(){
     if(station[2]&&!decorActions[id])
       (inspectionForeground[id]??=[]).push('tea',...stations.projector[3]);
   }
-  inspectionForeground.projector=['tea'];
+  inspectionForeground.projector.push('tea');
+  for(const x of [-2.397,-1.186]){
+    for(const z of [1.617,2.369]){
+      block(groups.caseLid,x,.929,z,.05,.012,.05,brass,.005);
+      block(groups.caseLid,x,.938,z,.033,.005,.006,dark).rotation.y=.64;
+    }
+  }
+  for(const s of [-1,1]){
+    block(groups.cabinet,-2.488,2.216,-.46+s*.512,.051,.035,.23,brass,.01);
+    block(groups.cabinet,-2.482,1.408,-.46+s*.54,.047,.176,.041,brass,.008);
+  }
+  for(const i of [-1,0,1]){
+    const z=-.46+i*.36;
+    for(const dy of [-.245,.245])block(groups.cabinet,-2.486,1.83+dy,z,.051,.011,.197,dark);
+  }
   shadowAt(groups.north,1.352,.027,-1.955,3.452,1.655);
   shadowAt(groups.west,-2.711,.027,-.245,1.652,4.421);
-  shadowAt(groups.south,-1.795,.028,1.946,2.336,1.493);
+  shadowAt(groups.south,-1.604,.028,1.977,1.984,1.38);
   shadowAt(groups.south,.756,.029,2.15,3.921,1.418);
 }
 
 function workshopDetails(){
   const {dark,oak,brass,ivory,patina}=timber;
-  const ring=furnishingStation('lifeRing','Спасательный круг','south',[-1.789,2.104,2.511],Math.PI,[.72,.72],1,()=>{
+  const ring=furnishingStation('lifeRing','Спасательный круг','south',[-1.603,2.104,2.511],Math.PI,[.72,.72],1,()=>{
     turns++;playEffect('cloth');needsShadow=true;
   });
   let turns=0;
@@ -1286,11 +1242,12 @@ function cupboardBelowSafe(){
   stations.cupboard[4]=['cabinet'];
   stations.cabinet[4]=['cupboard'];
   inspectionForeground.cupboard=['armchair','cat','locker','books'];
+  block(unit,0,0,.217,.045,.838,.049,dark);
   block(unit,0,0,-.262,1.628,.937,.054,dark);
   for(const y of [-.434,-.01,.439])block(unit,0,y,0,1.66,.081,.529,oak);
   for(const [index,s] of [-1,1].entries()){
     block(unit,s*.793,0,0,.076,.912,.543,dark,.012);
-    const pivot=partGroup(unit,s*.77,0,.277);
+    const pivot=partGroup(unit,s*.753,0,.292);
     const door=partGroup(pivot,-s*.371,0,0);
     block(door,0,0,0,.739,.807,.063,patina,.022);
     block(door,0,0,.038,.61,.702,.019,0x396762,.008);
@@ -1910,8 +1867,9 @@ function useAt(item) {
   if (!selected || selected === item) put(item);
 }
 function puzzleChanged(repaint) {
+  const before=effectCount;
   if (resolvePuzzles()) {
-    playEffect('switch');
+    if(effectCount===before)playEffect('switch');
     update();
   } else {
     save();
@@ -2151,7 +2109,8 @@ const weatherCanvas = byId('windowWeather');
 const weatherContext = weatherCanvas.getContext('2d');
 const weatherDrops = Array.from({length:96}, () => [Math.random(),Math.random(),Math.random()]);
 const windowIsOpen = () => !windowView.hidden;
-const canRotateInspection = id => Boolean(id && !fixedInspections.includes(id) && !decorActions[id]);
+const canRotateInspection = id => id==='held' || id==='lamp' || id==='journal' ||
+  (id==='keepsake' && roomId!=='archive');
 
 function openWindowView() {
   windowView.dataset.weather = windowWeather;
@@ -2365,7 +2324,7 @@ function partGroup(parent,x=0,y=0,z=0,rotation=0) {
   parent.add(part);
   return part;
 }
-function block(parent,x,y,z,w,h,d,mat,round=0) {
+function shapedBox(w,h,d,round) {
   const shape = round ? new THREE.BoxGeometry(w,h,d,5,5,5) : new THREE.BoxGeometry(w,h,d);
   if (round) {
     const p=shape.attributes.position,n=shape.attributes.normal;
@@ -2387,7 +2346,10 @@ function block(parent,x,y,z,w,h,d,mat,round=0) {
       p.setXYZ(i,v.x,v.y,v.z);
     }
   }
-  return fixedDetail(parent,shape,mat,x,y,z);
+  return shape;
+}
+function block(parent,x,y,z,w,h,d,mat,round=0) {
+  return fixedDetail(parent,shapedBox(w,h,d,round),mat,x,y,z);
 }
 function spool(parent,x,y,z,r,h,mat,top=r) {
   return fixedDetail(parent,new THREE.CylinderGeometry(top,r,h,24),mat,x,y,z);
@@ -2436,7 +2398,6 @@ function furnishingStation(id,name,wall,xyz,angle,extent,tilt,action) {
   stations[id]=[name,xyz,wall,[id]];
   focusPositions[id]=model.position.clone();
   if(wall) rotatedSurfaces[wall].push(id);
-  fixedInspections.push(id);
   inspectionAngles[id]=angle;
   inspectionElevations[id]=tilt;
   inspectionSizes[id]=extent;
@@ -2503,6 +2464,7 @@ function buildLibrary(position,wall,angle,scale=1,id='books') {
     detailPlane(book,0,0,.191,w-.006,height,art);
     books.push(book);
     const move=value=>{
+      if(roomId==='printshop' && value!==-1 && value!==current)volumeMoved(value+1);
       current=value;
       playEffect('pages');needsShadow=true;
     };
@@ -2534,11 +2496,9 @@ function hangingPlant(parent,x,y,z,scale,flowers=false){
     const a=2.094*i;
     piping(planter,[[.193*Math.cos(a),.11,.193*Math.sin(a)],[.09*Math.cos(a),.4,.09*Math.sin(a)],[0,.66,0]],.008,timber.brass);
   }
+  rosette(planter,0,.134,0,1.08);
   for(let i=0;i<14;i++){
     const a=i*2.39;
-    const leaf=lowOval(planter,[.181*Math.cos(a),.19+.078*Math.sin(i*3),.181*Math.sin(a)],
-      [.064,.148,.047],finishColor([0x46694d,0x688848,0x82954a,0x2d5940][i%4]));
-    leaf.rotation.set(Math.sin(a)*1.21,0,-Math.cos(a)*1.23);
     if(i%4===0){
       const vx=.239*Math.cos(a),vz=.239*Math.sin(a);
       piping(planter,[[vx*.55,.16,vz*.55],[vx,.111,vz],[vx*1.12,-.14,vz*1.12],[vx,-.38-i*.012,vz]],.009,finishColor(0x57733f));
@@ -2552,8 +2512,7 @@ function hangingPlant(parent,x,y,z,scale,flowers=false){
 }
 function wallLamp(position,wall,angle) {
   const node=furnishingStation('sconce','Настенный светильник',wall,position,angle,[.4,.5],0,()=>{
-    workshopDim=!workshopDim;
-    playEffect('switch');needsShadow=true;
+    toggleRoomLight();
   });
   block(node,0,.03,.008,.176,.32,.067,timber.dark,.03);
   piping(node,[[0,.03,.018],[0,.125,.18],[0,.10,.27],[0,.024,.27]],.025,timber.brass);
@@ -2617,7 +2576,9 @@ function prepareInterior() {
   roomLights.key.shadow.radius=2;
   if(roomId==='lighthouse') buildWorkshop();
   else buildOtherInterior();
+  fitRoom();
   batchWoodwork();
+  finishSurfaces();
 }
 function updateInterior(ease,time){
   for(const step of furnishings) if(step(ease,time))needsShadow=true;
@@ -2629,12 +2590,14 @@ function resetInterior(){
 function buildOtherInterior(){
   if(roomId==='greenhouse'){
     dressGreenhouse();
+    pottingCabinet();
     buildLibrary([-2.801,1.631,1.246],'west',Math.PI/2,.84);
     wallLamp([-.277,2.52,-2.52],'north',0);
   } else {
     buildLibrary([2.191,1.79,-2.308],'north',0,.729);
-    wallLamp([1.58,2.749,-2.464],'north',0);
+    wallLamp([1.415,2.692,-2.464],'north',0);
     dressChapter();
+    furnishChapter();
   }
 }
 
@@ -2673,19 +2636,19 @@ function benchSeat(position,angle,length,color,base) {
   const pillow=partGroup(bench,-.191,.738,-.04,.04);
   block(pillow,0,0,0,.432,.374,.16,0xffcb76,.078);
   for(const x of [-.154,-.118,.118,.154])block(pillow,x,0,.079,.014,.243,.006,color);
-  pillow.rotation.set(-.263,0,.19);
+  pillow.rotation.set(-.226,0,.058);
   shadowAt(bench,0,.005,0,length*1.52,1.07);
   furnishings.push(ease=>[approach(pillow.position,'x',moved?.188:-.191,ease),
-    approach(pillow.rotation,'z',moved?-.24:.19,ease)].some(Boolean));
+    approach(pillow.rotation,'z',moved?-.064:.058,ease)].some(Boolean));
   furnitureReset.push(()=>{moved=false});
 }
 function dressGreenhouse(){
   const {dark,oak}=timber;
   swingBasket([1.32,2.395,-2.195],'north',1.14);
   hangingPlant(groups.south,-2.32,2.426,2.364,1.048,true);
-  hangingPlant(groups.east,2.727,2.462,.548,.968);
+  hangingPlant(groups.east,2.727,2.462,.493,.968);
   hangingPlant(groups.west,-2.831,2.501,2.12,1,true);
-  benchSeat([1.392,.057,.573],-.31,1.37,0x337570,dark);
+  benchSeat([1.332,.057,.487],0,1.37,0x337570,dark);
   inspectionForeground.bench=['cushion'];
   inspectionForeground.tank=['cushion'];
   inspectionForeground.distribution=['cushion'];
@@ -2702,17 +2665,30 @@ function dressGreenhouse(){
   spool(citrus,0,.444,0,.357,.039,0xf5c587);
   const tree=partGroup(citrus,0,.61,0);
   piping(tree,[[0,0,0],[.045,.336,.039],[-.038,.68,-.023],[0,.864,0]],.045,oak);
-  for(let i=0;i<5;i++){
-    const a=2.399*i, x=.291*Math.cos(a),z=.284*Math.sin(a),y=.48+i*.101;
-    piping(tree,[[0,.208,0],[x*.74,y-.144,z*.74],[x,y,z]],.023,oak);
-    lowOval(tree,[x,y,z],[.295,.257,.268],finishColor([0x486237,0x63833b,0x365734][i%3]));
-    for(let n=0;n<6;n++){
-      const b=n*2.39;
-      const pos=[x+.217*Math.cos(b), y+.101+.127*Math.sin(b*5),z+.234*Math.sin(b)];
-      lowOval(tree,pos,[.111,.128,.145],finishColor(n%2?0x759842:0x487136)).rotation.z=b;
-      if(n%2)lowOval(tree,[pos[0]*1.17,pos[1]-.136,pos[2]*1.17],[.083,.086,.084],finishColor(0xff9124));
-    }
+  spool(citrus,0,.512,0,.399,.018,0xf2b56b);
+  spool(citrus,0,.151,0,.304,.032,0xf2b56b);
+  for(let i=0;i<16;i++){
+    const a=i*2.399,r=.113+.039*(i%6);
+    spool(citrus,r*Math.sin(a),.62,r*Math.cos(a),.027+i%4*.006,.02,i%2?0xa36944:0x835336);
   }
+  foliage(tree,leaf=>{
+    for(let i=0;i<8;i++){
+      const a=2.399*i, r=.347-.025*i,x=r*Math.cos(a),z=r*Math.sin(a),y=.48+i*.082;
+      piping(tree,[[0,.208,0],[x*.74,y-.144,z*.74],[x,y,z]],.022,oak);
+      for(let n=0;n<16;n++){
+        const b=a+n*2.399;
+        const reach=.217+.079*Math.cos(n*4.77);
+        leaf(x,y,z,b,reach,.026+.182*Math.sin(n*1.22),.072,(n+i)%5);
+      }
+      for(const d of [-.61,.61]){
+        const b=a+d,X=x+.167*Math.cos(b),Z=z+.167*Math.sin(b);
+        const Y=y-.073+.05*Math.sin(b);
+        piping(tree,[[x,y,z],[X,Y+.103,Z],[X,Y,Z]],.009,oak);
+        lowOval(tree,[X,Y-.068,Z],[.086,.081,.086],finishColor(d<0?0xff9124:0xfbb439));
+        leaf(X,Y+.025,Z,Math.PI/2-b,.116,-.037,.028,0);
+      }
+    }
+  });
   furnishings.push(ease=>approach(tree.rotation,'y',cycle*1.22,.46*ease));
   furnitureReset.push(()=>{cycle=0});
   inspectionForeground.pump=['citrus'];
@@ -2723,10 +2699,11 @@ function dressGreenhouse(){
   const pots=partGroup(groups.north,-2.1,1.00,-2.06);
   for(let i=0;i<3;i++){
     spool(pots,(i-1)*.315,.138,0,.102,.276,0xb04e2a,.136);
-    for(let j=0;j<5;j++)lowOval(pots,[(i-1)*.315+.075*Math.cos(j*2.39),.282+.042*j,.068*Math.sin(j*2.39)],
-      [.054,.138,.047],finishColor(j%2?0x5c803d:0x778a44)).rotation.z=Math.sin(j)*.81;
+    spool(pots,(i-1)*.315,.264,0,.143,.044,0xdf8346);
+    spool(pots,(i-1)*.315,.286,0,.125,.007,0x472e1e);
+    rosette(pots,(i-1)*.315,.286,0,.544);
   }
-  for(const z of [1.461,-1.959]){
+  for(const z of [1.461]){
     block(groups.west,-2.718,.814,z,.525,.096,1.232,oak,.026);
     for(const i of [-1,1])block(groups.west,-2.83,.412,z+.476*i,.125,.815,.117,dark,.018);
     for(let i=0;i<3;i++)block(groups.west,-2.721,.921+i*.084,z,.411,.077,.575,[0x39544d,0xc17b3a,0x743c26][i],.01).rotation.y=i*.103;
@@ -2734,7 +2711,7 @@ function dressGreenhouse(){
   aura(groups.north,[-1.59,1.88,-2.49],2.96,2.71,0xffb94d,.162);
   shadowAt(groups.north,1.36,.063,-1.99,3.588,1.928);
   shadowAt(groups.south,-1.44,.062,2.1,2.144,1.39);
-  wovenCarpet(groups.floor,.584,.081,1.11,1.895,1.012,['#30645c','#8d4932','#edd4a7','#b8844c']);
+  wovenCarpet(groups.floor,.093,.076,1.292,1.925,.929,['#30645c','#8d4932','#edd4a7','#b8844c']);
 }
 
 // Batch opaque trim within each local coordinate system. Never combine across
@@ -2780,6 +2757,565 @@ function batchWoodwork(){
     joined.setIndex(indices);
     detailMesh(parent,joined,mat,[0,0,0]);
   }
+}
+
+// Fabric, small hardware and surface finishes shared by all eight interiors.
+function toggleRoomLight(){
+  workshopDim=!workshopDim;
+  playEffect('switch');
+  needsShadow=true;
+}
+function wallSwitch(){
+  const {dark,ivory,brass}=timber;
+  const place=roomId==='lighthouse'?[2.959,1.042,.351]:
+    roomId==='greenhouse'?[2.968,1.355,.575]:[2.979,1.612,.464];
+  const base=furnishingStation('lightSwitch','Выключатель света','east',place,-Math.PI/2,[.24,.32],0,toggleRoomLight);
+  // Extend the touch area into the bare wall surrounding the plate.
+  const pad=new THREE.Mesh(new THREE.BoxGeometry(.484,.56,.07),hitMaterial);
+  pad.position.z=.087;base.add(pad);
+  block(base,0,0,0,.319,.432,.098,dark,.034);
+  block(base,0,0,.047,.295,.408,.053,brass,.022);
+  block(base,0,0,.075,.259,.372,.042,ivory,.019);
+  block(base,0,0,.102,.189,.249,.049,0x211c22,.023);
+  for(const s of [-1,1]){
+    spool(base,0,.154*s,.099,.017,.01,brass).rotation.x=Math.PI/2;
+    block(base,0,.154*s,.105,.023,.004,.002,dark).rotation.z=.51;
+  }
+  const lever=partGroup(base,0,0,.146);
+  block(lever,0,0,0,.149,.209,.081,0x21403c,.024);
+  const led=new THREE.MeshBasicMaterial({toneMapped:false});
+  block(lever,0,.055,.041,.068,.017,.008,led,.004);
+  detailMesh(lever,new THREE.TorusGeometry(.022,.005,6,24),brass,[0,-.045,.042]);
+  const glow=aura(base,[0,0,.029],.78,.82,0xffcb69,.23);
+  furnishings.push(ease=>{
+    led.color.set(workshopDim?0x64ffcb:0xffae38);
+    glow.material.opacity=workshopDim?.36:.08;
+    return approach(lever.rotation,'x',workshopDim?.33:-.33,ease);
+  });
+}
+
+function pleatedDrapes(id,x,y,z,width,height,baseColor,bandColor){
+  const mount=partGroup(groups[id],x,y,z);
+  const {brass,dark}=timber,half=width*.5,top=height*.5;
+  const textile=canvasTexture(384,640,(c,w,h)=>{
+    c.fillStyle=baseColor;c.fillRect(0,0,w,h);
+    for(let i=0;i<384;i+=3){
+      c.fillStyle=i%2?'#fff5ce12':'#301e321a';c.fillRect(i,0,1,h);
+    }
+    for(let i=0;i<640;i+=3){c.fillStyle='#ffeed510';c.fillRect(0,i,w,1)}
+    c.fillStyle='#19092146';c.fillRect(0,0,w,25);c.fillRect(0,h-51,w,51);
+    c.fillStyle=bandColor;
+    for(const dy of [22,30,h-52,h-44,h-14])c.fillRect(0,dy,w,dy===h-44?5:2);
+    for(let i=0;i<16;i++){
+      c.save();c.translate(i*24+12,h-27);c.rotate(Math.PI/4);c.fillRect(-5,-5,10,10);c.restore();
+    }
+    c.fillRect(w-11,0,6,h);
+  }).texture;
+  const linen=new THREE.MeshStandardMaterial({map:textile,side:THREE.DoubleSide,roughness:.96});
+  const rail=top+.077;
+  spool(mount,0,rail,0,.024,width+.185,brass).rotation.z=Math.PI/2;
+  for(const s of [-1,1]){
+    const edge=s*(half+.08);
+    spool(mount,edge,rail,0,.042,.044,dark).rotation.z=Math.PI/2;
+    lowOval(mount,[edge+s*.052,rail,0],[.063,.054,.054],brass);
+    spool(mount,s*(half-.04),rail,-.12,.022,.235,brass).rotation.x=Math.PI/2;
+  }
+  const folds=6;
+  let amount=Number(!!game.curtainsClosed),dragValue=null;
+  const halves=[];
+  interiorGestures.add(id);
+  const setClosed=value=>{
+    if(value===!!game.curtainsClosed)return;
+    game.curtainsClosed=value;
+    playEffect('cloth');update();
+  };
+  for(const s of [-1,1]){
+    const geo=new THREE.PlaneGeometry(1,1,folds*12,24);
+    const panel=detailMesh(mount,geo,linen,[0,0,s*.009]);
+    panel.frustumCulled=false;
+    const rings=[];
+    for(let i=0;i<=folds;i++){
+      const ring=partGroup(mount,0,rail,0);
+      detailMesh(ring,new THREE.TorusGeometry(.043,.008,8,20),brass,[0,0,0]).rotation.y=Math.PI/2;
+      block(ring,0,-.063,0,.019,.055,.016,brass);
+      rings.push(ring);
+    }
+    const control=bindControl(panel,id,()=>game.curtainsClosed?'Раздвинуть шторки':'Задвинуть шторки',()=>setClosed(!game.curtainsClosed));
+    const dragged=dx=>THREE.MathUtils.clamp(Number(!!game.curtainsClosed)-s*dx*(camera.right-camera.left)/(stage.clientWidth*half*.72),0,1);
+    control.preview=dx=>{dragValue=dx===null?null:dragged(dx)};
+    control.slide=dx=>setClosed(-s*dx>0);
+    halves.push(val=>{
+      const pos=geo.attributes.position,uv=geo.attributes.uv;
+      const span=v=>half*(val*1.012+(1-val)*(.338-.128*Math.sin(Math.PI*v*.86)+.053*v**5));
+      for(let i=0;i<pos.count;i++){
+        const u=uv.getX(i),v=1-uv.getY(i),t=u*tau*folds;
+        const bend=(1-val)*.096*Math.sin(v*Math.PI)*Math.sin(Math.PI*v*.91);
+        const fold=Math.sin(t+v*.49*Math.sin(u*Math.PI));
+        const hem=.009*(1-Math.cos(t))*(.48+v)+.007*Math.sin(u*Math.PI);
+        pos.setXYZ(i,s*(half-u*span(v)+bend),top-v*height-hem,
+          (.033+.017*v+.009*val)*fold+.014*Math.sin(t*.5)*v+.02*v);
+      }
+      pos.needsUpdate=true;geo.computeVertexNormals();geo.computeBoundingSphere();geo.computeBoundingBox();
+      rings.forEach((g,i)=>g.position.x=s*(half-i*span(0)/folds));
+    });
+  }
+  const draw=()=>halves.forEach(f=>f(amount));
+  draw();
+  furnishings.push(ease=>{
+    const goal=dragValue??Number(!!game.curtainsClosed);
+    if(amount===goal)return false;
+    amount=dragValue!==null||reducedMotion||Math.abs(amount-goal)<.002?goal:THREE.MathUtils.lerp(amount,goal,ease*.82);
+    draw();return true;
+  });
+  furnitureReset.push(()=>{dragValue=null});
+  return ()=>amount;
+}
+function windowDress(){
+  const {dark,brass,ivory}=timber;
+  if(roomId==='lighthouse'){
+    const frame=partGroup(groups.porthole,-1.75,2.08,-2.41);
+    for(const [r,t,z,mat] of [[.721,.023,-.082,dark],[.687,.019,-.034,brass],[.574,.023,-.011,brass],[.546,.009,-.017,ivory]]){
+      detailMesh(frame,new THREE.TorusGeometry(r,t,10,80),mat,[0,0,z]);
+    }
+    for(let i=0;i<12;i++){
+      const bolt=partGroup(frame,0,0,0);bolt.rotation.z=i*tau/12;
+      spool(bolt,0,.63,-.007,.034,.026,dark).rotation.x=Math.PI/2;
+      spool(bolt,0,.63,.009,.027,.014,brass).rotation.x=Math.PI/2;
+      block(bolt,0,.63,.017,.031,.006,.003,dark).rotation.z=.47;
+    }
+    block(frame,0,-.769,.015,1.92,.075,.301,dark,.018);
+    block(frame,0,-.762,.164,1.82,.017,.009,brass);
+    inspectionSizes.porthole=[1.178,.99];inspectionElevations.porthole=.54;
+    curtainPosition=pleatedDrapes('porthole',-1.75,2.071,-2.286,1.89,1.464,'#9b3b2e','#fac56d');
+  }else if(roomId==='greenhouse'){
+    inspectionSizes.observation=[1.203,1.18];inspectionElevations.observation=.44;
+    pleatedDrapes('observation',-1.59,2.121,-2.41,1.929,1.763,'#467465','#e4bc73');
+  }else{
+    const panel=groups.window;
+    const colors={kitchen:'#a94131',rail:'#2b4a63',studio:'#9c3d4d',observatory:'#284777',printshop:'#21615a',archive:'#682e45'};
+    inspectionSizes.window=[1.54,1.07];inspectionElevations.window=.37;
+    focusPositions.window.set(-1.57,2.01,-2.34);
+    for(const s of [-1,1]){
+      block(panel,s*1.11,0,.126,.118,1.62,.092,dark,.014);
+      block(panel,s*1.048,0,.171,.021,1.407,.031,brass,.007);
+      block(panel,s*.053,-.12,.182,.056,.195,.037,brass,.012);
+      block(panel,s*.092,-.088,.219,.12,.033,.049,dark,.014);
+      block(panel,s*.782,-.926,.199,.114,.245,.201,dark,.022);
+    }
+    for(const y of [-.709,.731]) block(panel,0,y,.169,2.09,.03,.031,brass,.008);
+    block(panel,0,-.786,.452,2.318,.023,.016,brass);
+    pleatedDrapes('window',0,.044,.323,2.374,1.48,colors[roomId],'#f4cb82');
+  }
+}
+function fitRoom(){
+  wallSwitch();windowDress();
+  // Round exposed corners before the static parts are combined. Small trim,
+  // glass panes, hit volumes and printed faces keep their exact dimensions.
+  room.traverse(node=>{
+    if(!node.isMesh || node.userData.hitOnly || !node.material.isMeshStandardMaterial)return;
+    const geo=node.geometry,p=geo.parameters;
+    if(geo.type!=='BoxGeometry'||p.widthSegments!==1||Math.min(p.width,p.height,p.depth)<.029)return;
+    const r=Math.min(.026,.16*Math.min(p.width,p.height,p.depth));
+    if(r>=.007 && Math.max(p.width,p.height,p.depth)>.163){
+      node.geometry=shapedBox(p.width,p.height,p.depth,r);
+    }
+  });
+}
+function finishSurfaces(){
+  // Project in object space so a grain line follows its drawer, even during
+  // a drag. A repeatable seed keeps adjacent boards different on every load.
+  let seed=79;
+  function noise(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
+  const grain=canvasTexture(512,512,(c,w,h)=>{
+    c.fillStyle='#f9f5ed';c.fillRect(0,0,w,h);
+    for(let y=0;y<h;y+=1+noise()*3){
+      const offset=noise()*tau;
+      c.strokeStyle='rgba(92,45,19,'+(.024+noise()*.113)+')';
+      c.lineWidth=.44+noise()*2;c.beginPath();
+      for(let x=0;x<=512;x+=4){
+        const a=tau*x/512,b=tau*y/512;
+        c.lineTo(x,y+5*Math.sin(2*a+b)+3*Math.cos(a-b*3)+1.2*Math.sin(a*4+offset)+noise()*.5);
+      }
+      c.stroke();
+    }
+    for(let i=0;i<11000;i++){
+      c.fillStyle=noise()<.5?'#461a1022':'#fffdda65';
+      c.fillRect(noise()*w,noise()*h,noise()*5,.8);
+    }
+  }).texture;
+  const enamel=canvasTexture(256,256,(c,w,h)=>{
+    c.fillStyle='#fbfaf8';c.fillRect(0,0,w,h);
+    for(let i=0;i<24000;i++){
+      c.fillStyle=noise()<.55?'#6140380c':'#fff7dd87';c.fillRect(noise()*w,noise()*h,1.7,1.1);
+    }
+  }).texture;
+  for(const map of [grain,enamel]){
+    map.wrapS=map.wrapT=THREE.RepeatWrapping;
+    map.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
+  }
+  const textured=new Set();
+  room.traverse(mesh=>{
+    const m=mesh.material;
+    if(!mesh.isMesh||!m?.isMeshStandardMaterial||m.transparent||m.metalness>.3||
+      (m.map&&!textured.has(m))||mesh.userData.hitOnly)return;
+    const geom=mesh.geometry,attr=geom.attributes;
+    if(!attr.normal)return;
+    const color=m.color;
+    const wood=(m.vertexColors&&!m.userData.foliage) || (color.r>color.g*1.22 && color.g>color.b*1.28 && color.r<.91);
+    if(!textured.has(m)){
+      m.map=wood?grain:enamel;
+      m.needsUpdate=true;textured.add(m);
+    }
+    const p=attr.position,n=attr.normal;
+    const uv=new THREE.BufferAttribute(new Float32Array(p.count*2),2);
+    const off=noise()*3;
+    const zoom=wood?.54:1.55;
+    const p0=geom.parameters;
+    const vertical=p0?.height>Math.max(p0?.width??0,p0?.depth??0)*1.3;
+    for(let i=0;i<p.count;i++){
+      const wall=Math.abs(n.getX(i))>.65;
+      const x=wall?p.getZ(i):p.getX(i);
+      const y=Math.abs(n.getY(i))>.65?p.getZ(i):p.getY(i);
+      uv.setXY(i,off+(vertical?y:x)*zoom,off+(vertical?x:y)*zoom*1.55);
+    }
+    geom.setAttribute('uv',uv);
+  });
+}
+
+// A photographic print is cropped to the actual mount. The rest of the
+// sheet, its bevel and the glazing strip are separate physical parts.
+function landscape(parent,x,y,z,w,h,pan=.5,magnification=1.13){
+  const g=partGroup(parent,x,y,z);
+  const {dark,brass,ivory}=timber;
+  const rail=Math.min(w,h)*.049;
+  block(g,0,0,-.016,w+rail*2,h+rail*2,.062,dark,.012);
+  block(g,0,0,.018,w,h,.027,ivory,.006);
+  for(const s of [-1,1]){
+    block(g,s*(w+rail)/2,0,.025,rail*.49,h+rail,.031,brass,.006);
+    block(g,0,s*(h+rail)/2,.025,w+rail,rail*.49,.031,brass,.006);
+    block(g,0,s*(h/2-rail),.035,w-rail*2,.008,.005,dark);
+    block(g,s*(w/2-rail),0,.035,.008,h-rail*2,.005,dark);
+  }
+  const W=w-rail*2.35,H=h-rail*2.35;
+  const art=canvasTexture(640,Math.round(640*H/W),()=>{});
+  const sheet=detailPlane(g,0,0,.038,W,H,art.texture,0,true);
+  sheet.material.toneMapped=false;
+  sheet.material.transparent=false;sheet.material.depthWrite=true;sheet.userData.ignoreHit=false;
+  const img=roomId==='lighthouse'?new Image():windowView.querySelector('img');
+  if(roomId==='lighthouse')img.src=COAST;
+  function expose(){
+    const {ctx:c,w,h}=art;
+    const iw=img.naturalWidth,ih=img.naturalHeight,scale=Math.max(w/iw,h/ih)*magnification;
+    c.drawImage(img,(w-iw*scale)*pan,(h-ih*scale)*.52,iw*scale,ih*scale);
+    c.fillStyle='#e49b3f1c';c.fillRect(0,0,w,h);
+    const shade=c.createRadialGradient(.5*w,.48*h,.21*w,.5*w,.52*h,.69*Math.max(w,h));
+    shade.addColorStop(0,'#ffefa40a');shade.addColorStop(1,'#130d29a4');
+    c.fillStyle=shade;c.fillRect(0,0,w,h);
+    art.texture.needsUpdate=needsShadow=true;
+  }
+  if(img.naturalWidth)expose();else img.addEventListener('load',expose,{once:true});
+  return g;
+}
+
+
+// Build a whole canopy as a single mesh. Each blade has a folded centre,
+// a brighter midrib and a tip that curves under its own weight.
+function foliage(parent,build){
+  const pos=[],colour=[],indices=[];
+  const palette=[0x336849,0x537a39,0x779544,0x46724c,0x87a04c].map(x=>new THREE.Color(x).convertSRGBToLinear());
+  const rib=new THREE.Color(0xc0c572).convertSRGBToLinear();
+  function leaf(x,y,z,azimuth,reach,rise,halfWidth,shade){
+    const ux=Math.sin(azimuth),uz=Math.cos(azimuth);
+    const base=pos.length/3,green=palette[shade%palette.length];
+    const length=Math.hypot(reach,rise);
+    for(let i=0;i<=6;i++){
+      const t=i/6,arc=Math.sin(Math.PI*t),span=halfWidth*(.006+Math.pow(arc,.76));
+      for(const q of [-1,-.045,0,.045,1]){
+        const v=span*q;
+        pos.push(x+ux*reach*t+uz*v, y+rise*t+arc*length*.253+Math.abs(v)*.36, z+uz*reach*t-ux*v);
+        const c=q===0?rib:green,k=.73+.39*t+(q>0?.09:0);
+        colour.push(c.r*k,c.g*k,c.b*k);
+      }
+      if(i)for(let k=0;k<4;k++){
+        const a=base+(i-1)*5+k;
+        indices.push(a,a+5,a+1,a+1,a+5,a+6);
+      }
+    }
+  }
+  build(leaf);
+  const geom=new THREE.BufferGeometry();
+  geom.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  geom.setAttribute('color',new THREE.Float32BufferAttribute(colour,3));
+  geom.setIndex(indices);geom.computeVertexNormals();
+  const mat=new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.7});
+  mat.userData.foliage=true;
+  return detailMesh(parent,geom,mat,[0,0,0]);
+}
+function rosette(parent,x,y,z,size){
+  foliage(parent,leaf=>{
+    for(let i=0;i<15;i++){
+      const a=i*2.399;
+      leaf(x,y,z,a,(.309-.013*i)*size,(.047+.021*i)*size,.069*size,i);
+    }
+  });
+}
+
+function lidControl(node,id,unlocked,closed,kind='door'){
+  bindControl(node,id,()=>game[closed]?'Открыть':'Закрыть',()=>{
+    game[closed]=!game[closed];
+    playEffect(game[closed]?kind+'-close':kind);update();
+  },()=>game[unlocked]);
+}
+function rim(parent,x,y,z,r,width,material){
+  return detailMesh(parent,new THREE.TorusGeometry(r,width,9,64),material,[x,y,z]);
+}
+function dialFace(parent,radius,fill='#fff0c8'){
+  const {dark,brass}=timber;
+  const g=partGroup(parent);g.scale.setScalar(radius/.32);
+  spool(g,0,0,0,.382,.123,dark).rotation.x=Math.PI/2;
+  spool(g,0,0,.068,.36,.069,brass).rotation.x=Math.PI/2;
+  rim(g,0,0,.097,.346,.019,dark);
+  rim(g,0,0,.113,.321,.011,brass);
+  const dial=canvasTexture(640,640,(c,w,h)=>{
+    c.translate(320,320);
+    const paper=c.createRadialGradient(-64,-60,13,0,0,319);
+    paper.addColorStop(0,fill);paper.addColorStop(.82,'#f1d8a9');paper.addColorStop(1,'#92653d');
+    c.fillStyle=paper;c.beginPath();c.arc(0,0,319,0,tau);c.fill();
+    c.strokeStyle='#926741';c.lineWidth=2;
+    for(const r of [300,261,175,169,46]){c.beginPath();c.arc(0,0,r,0,tau);c.stroke()}
+    c.fillStyle='#42271d';
+    for(let i=0;i<60;i++){
+      c.fillRect(i%5?-1.5:-4,-295,i%5?3:8,i%5?12:30);
+      c.rotate(tau/60);
+    }
+    for(let i=1;i<=12;i++)printLine(c,String(i),Math.sin(tau*i/12)*215,-Math.cos(tau*i/12)*215+3,56,'#332823',87);
+    printLine(c,'✦',0,-108,49,'#985528',82);
+    printLine(c,'N  ·  1 9 2 6',0,108,20,'#704632',180);
+  }).texture;
+  detailPlane(g,0,0,.113,.64,.64,dial,0,true);
+  const hands=[];
+  for(const [i,length] of [.158,.232,.276].entries()){
+    const hand=partGroup(g,0,0,.125+i*.012);
+    const m=i===2?finishColor(0xa32a1a):finishColor(0x152c32);
+    block(hand,0,(length-.046)/2,0,[.022,.014,.006][i],length+.046,.009,m,.003);
+    if(i<2){
+      block(hand,0,length-.023,0,.027,.027,.009,m).rotation.z=Math.PI/4;
+      block(hand,0,length-.023,.005,.012,.012,.003,brass).rotation.z=Math.PI/4;
+    }else rim(hand,0,-.055,0,.015,.004,m);
+    hands.push(hand);
+  }
+  spool(g,0,0,.159,.024,.021,brass).rotation.x=Math.PI/2;
+  spool(g,0,0,.174,.011,.01,dark).rotation.x=Math.PI/2;
+  return hands;
+}
+function cellModel(parent,x,y,z){
+  const cell=partGroup(parent,x,y,z);
+  spool(cell,0,0,0,.049,.294,0x1d343e).rotation.z=Math.PI/2;
+  spool(cell,.104,0,0,.051,.087,0xd97532).rotation.z=Math.PI/2;
+  for(const x of [-.145,.145])spool(cell,x,0,0,.051,.013,timber.brass).rotation.z=Math.PI/2;
+  spool(cell,.157,0,0,.024,.018,timber.ivory).rotation.z=Math.PI/2;
+  const marking=canvasTexture(432,106,(c,w,h)=>{
+    printLine(c,'−    AA      +',216,54,60,'#ffecb6',402);
+  }).texture;
+  detailPlane(cell,0,0,.052,.271,.067,marking);
+  return cell;
+}
+function keeperClock(){
+  const {brass,dark,oak,patina}=timber;
+  const g=furnishingStation('clock','Часы смотрителя','north',[2.392,2.284,-2.548],0,[.485,.666],.35);
+  focusPositions.clock.y=2.187;
+  const hands=dialFace(g,.326);
+  block(g,0,-.367,-.031,.561,.432,.164,dark,.027);
+  block(g,0,-.568,.029,.609,.048,.221,oak,.016);
+  block(g,0,-.456,.061,.502,.185,.049,patina,.017);
+  block(g,0,-.454,.089,.399,.129,.026,0x181816,.012);
+  for(const s of [-1,1])block(g,s*.184,-.454,.116,.017,.106,.045,brass);
+  clockCell=cellModel(g,0,-.452,.145);
+  const cover=partGroup(g,0,-.543,.211);
+  block(cover,0,.087,0,.489,.178,.035,oak,.012);
+  block(cover,0,.089,.022,.439,.132,.013,patina,.006);
+  const logo=cellIcon();
+  detailPlane(cover,0,.086,.031,.186,.092,logo);
+  for(const x of [-.154,.154])spool(cover,x,0,.014,.022,.097,brass).rotation.z=Math.PI/2;
+  let open=false,last=-1;
+  bindControl(cover,'clock',()=>open?'Закрыть отсек':'Открыть отсек',()=>{
+    open=!open;playEffect(open?'door':'door-close');needsShadow=true;
+  });
+  bindControl(clockCell,'clock','Взять батарейку',()=>{
+    game.stoppedAt=Date.now();take('cell');
+  },()=>open&&!game.cellFound);
+  furnishings.push(ease=>{
+    let changed=approach(cover.rotation,'x',open?1.99:0,ease);
+    const now=game.stoppedAt||Date.now(),tick=Math.floor(now/1000);
+    if(tick!==last){
+      const time=new Date(now),sec=time.getSeconds(),min=time.getMinutes()+sec/60;
+      const fractions=[(time.getHours()+min/60)/12,min/60,sec/60];
+      hands.forEach((hand,i)=>hand.rotation.z=-tau*fractions[i]);
+      last=tick;changed=changed||g.visible;
+    }
+    return changed;
+  });
+  furnitureReset.push(()=>{open=false});
+}
+function cellIcon(){
+  return canvasTexture(384,192,(c,w,h)=>{
+    c.strokeStyle=c.fillStyle='#ffdc8a';c.lineWidth=12;
+    c.strokeRect(29,31,297,130);c.fillRect(333,66,29,60);
+    printLine(c,'−     +',177,96,98,'#ffdc8a',244);
+  }).texture;
+}
+function lockerBase(g){
+  const {dark,brass,patina,oak}=timber,y=-1.291;
+  block(g,0,y,-.177,1.56,.634,.067,dark);
+  block(g,0,y-.279,0,1.626,.111,.646,oak,.015);
+  block(g,0,y-.234,.331,1.542,.014,.019,brass);
+  for(const x of [-.75,0,.75])block(g,x,y,.012,.079,.541,.418,oak);
+  for(let i=0;i<3;i++)block(g,-.367,y-.172+i*.084,-.014,.456,.072,.237,[0x32565a,0xd3a451,0x7d352a][i],.01);
+  const socket=partGroup(g,.371,y,.023);
+  block(socket,0,0,0,.503,.344,.157,dark,.017);
+  block(socket,0,0,.085,.452,.308,.029,brass,.012);
+  block(socket,0,0,.109,.415,.253,.023,patina,.01);
+  for(const x of [-.124,.124])block(socket,x,0,.138,.047,.157,.046,brass,.01);
+  socket.add(spareFuse);
+  spareFuse.position.set(0,0,.19);spareFuse.scale.setScalar(1.88);
+  let side=0;
+  function set(value){
+    if(value===side)return;
+    side=value;playEffect(side?'drawer':'drawer-close');needsShadow=true;
+  }
+  for(const s of [-1,1]){
+    const panel=partGroup(g,s*.368,y,s>0?.37:.265);
+    block(panel,0,0,0,.737,.522,.047,patina,.019);
+    block(panel,0,0,.023,.642,.414,.025,oak,.013);
+    block(panel,0,0,.037,.602,.378,.02,0x325d57,.009);
+    block(panel,-.274,0,.061,.041,.242,.029,brass,.009);
+    if(s===1){
+      block(panel,.024,0,.062,.386,.163,.039,dark,.016);
+      const mark=detailPlane(panel,.025,0,.087,.248,.124,cellIcon(),0,true);
+      const installed=cellModel(panel,.021,0,.096);
+      furnishings.push(()=>{mark.visible=!game.cellIn;installed.visible=!!game.cellIn});
+    }
+    const operate=()=>{
+      if(s===1&&!game.cellIn&&(!game.fuseFound||held('cell'))){
+        if(!held('cell')){playEffect('switch');return}
+        useAt('cell');if(!game.cellIn)return;
+      }
+      set(side===s?0:s);
+    };
+    const control=bindControl(panel,'locker',()=>s>0&&!game.cellIn&&(!game.fuseFound||held('cell'))?'Вставить батарейку':t('Дверца {0}',s===1?4:3),operate);
+    control.slide=dx=>{if(Math.abs(dx)>7 && (s*dx<0)!==(side===s))operate()};
+    furnishings.push(ease=>approach(panel.position,'x',side===s?(s===-1?.212:-.338):.368*s,ease));
+  }
+  bindControl(spareFuse,'locker','Взять предохранитель',()=>take('fuse'),()=>side===1&&game.cellIn&&!game.fuseFound);
+  furnitureReset.push(()=>{side=0});
+}
+
+// Cabinet coordinates are relative to the centre of its front elevation.
+// A leaf pivots with its handle, inset panel, hinge pins and inner surface.
+function sideboard(id,wall,x,y,z,width,depth,finish){
+  const {dark,oak,brass}=timber;
+  const half=width/2,D=depth/2,H=(y-.171)/2;
+  const g=furnishingStation(id,'Тумба',wall,[x,H+.119,z],{east:-Math.PI/2,north:0,south:Math.PI}[wall],[half*1.21+.135,.69],2.41);
+  interiorGestures.add(id);
+  const wood=roomId==='greenhouse'?oak:chapterMaterials.wood;
+  block(g,0,H+.051,0,width+.046,.102,depth+.029,wood,.019);
+  block(g,0,H+.033,D+.015,width-.014,.015,.017,brass,.005);
+  block(g,0,-H-.056,0,width-.073,.108,depth-.069,dark,.015);
+  block(g,0,-H-.013,0,width-.009,.048,depth-.018,wood,.011);
+  block(g,0,0,-D+.047,width-.084,H*2,.056,dark);
+  block(g,0,0,-.021,.075,H*2,depth-.112,wood);
+  const sides=[false,false],leaves=[];
+  for(const [i,s] of [-1,1].entries()){
+    block(g,s*(half-.058),0,-.021,.085,H*2,depth-.072,dark,.01);
+    const hinge=partGroup(g,s*(half-.061),0,D-.047);
+    const W=half-.066;
+    const leaf=partGroup(hinge,-s*W*.5);
+    block(leaf,0,0,0,W,2*H-.019,.062,finish,.013);
+    block(leaf,0,0,.03,W-.095,2*H-.101,.021,wood,.008);
+    block(leaf,0,0,.039,W-.131,2*H-.14,.027,finish,.01);
+    for(const direction of [-1,1]){
+      block(leaf,0,direction*(H-.072),.05,W-.128,.009,.009,brass);
+      spool(hinge,0,direction*H*.63,.024,.021,.117,brass);
+    }
+    const u=-s*(W/2-.138);
+    block(leaf,u,0,.058,.081,.224,.022,dark,.01);
+    piping(leaf,[[u,-.083,.062],[u,-.069,.143],[u,.069,.143],[u,.083,.062]],.022,brass);
+    for(const dx of [-.22,.22])if(W>.75)block(leaf,dx,0,.053,.013,2*H-.181,.011,wood);
+    function move(value){
+      if(value===sides[i])return;
+      sides[i]=value;needsShadow=true;
+      playEffect(value?'door':'door-close');
+    }
+    const handle=bindControl(hinge,id,()=>t('Дверца {0}',i+1),()=>move(!sides[i]));
+    handle.slide=dx=>move(s*dx>0);
+    const angle=id==='plants'&&s>0?1.044:id==='console'&&s<0?1.30:1.739;
+    furnishings.push(ease=>approach(hinge.rotation,'y',sides[i]?s*angle:0,ease));
+    leaves.push(leaf);
+  }
+  furnitureReset.push(()=>sides.fill(false));
+  return {g,half,H,D,sides,leaves};
+}
+function ribbedJar(parent,x,y,z,color,mark='',size=1){
+  const g=partGroup(parent,x,y,z);
+  g.scale.setScalar(size);
+  const {dark,ivory,brass}=timber;
+  spool(g,0,.157,0,.106,.302,color,.114);
+  for(const y of [.029,.274])spool(g,0,y,0,.117,.012,brass);
+  spool(g,0,.306,0,.122,.043,dark);
+  spool(g,0,.334,0,.106,.016,brass);
+  if(mark){
+    block(g,0,.163,.111,.14,.132,.013,ivory,.006);
+    detailPlane(g,0,.163,.12,.127,.121,canvasTexture(96,96,c=>printLine(c,mark,48,50,59,'#63381d')).texture);
+  }
+  return g;
+}
+function pottingCabinet(){
+  const {dark,brass,patina}=timber;
+  const {g,H,sides}=sideboard('plants','east',2.716,.718,1.816,1.411,.625,patina);
+  inspectionForeground.plants=['cushion','citrus'];
+  inspectionForeground.observation.push('ivy','sconce');
+  inspectionForeground.tags.push('cushion');
+  inspectionForeground.distribution.push('plants');
+  for(const x of [-.478,-.215])ribbedJar(g,x,-H+.011,.042,0xaf502e,x>-.3?'II':'I',.88);
+  const board=partGroup(g,.281,.008,.021);
+  block(board,0,0,0,.488,.351,.103,0x293f3b,.018);
+  block(board,0,0,.059,.443,.299,.019,0x99572e,.008);
+  block(board,0,0,.078,.405,.262,.011,0x182b25);
+  const hook=partGroup(board,-.113,.061,.118);
+  spool(hook,0,0,0,.018,.076,brass).rotation.x=Math.PI/2;
+  benchKey=partGroup(board,.003,0,.141);
+  rim(benchKey,-.112,0,0,.068,.018,brass);
+  block(benchKey,.047,0,0,.198,.033,.031,0xfddd77,.008);
+  for(const x of [.073,.124])block(benchKey,x,-.032,0,.027,.077,.032,brass);
+  bindControl(benchKey,'plants','Взять ключ от стола',()=>take('benchKey'),()=>sides[1]&&!game.benchKeyFound);
+  const plate=partGroup(groups.drawer,1.734,.841,-1.416);
+  spool(plate,0,0,0,.083,.068,brass).rotation.x=Math.PI/2;
+  const lock=partGroup(plate,0,0,.037);
+  spool(lock,0,.013,0,.027,.01,dark).rotation.x=Math.PI/2;
+  block(lock,0,-.018,0,.023,.052,.009,dark);
+  furnishings.push(ease=>approach(lock.rotation,'z',game.benchUnlocked?Math.PI/2:0,ease));
+  for(const x of [.775,1.92])spool(groups.drawer,x,.835,-1.442,.023,.017,brass).rotation.x=Math.PI/2;
+  const tank=partGroup(groups.tank,.81,.26,2.12,Math.PI);
+  for(const y of [.166,1.052]){
+    rim(tank,0,y,0,.372,.012,brass).rotation.x=Math.PI/2;
+    for(let i=0;i<12;i++){
+      const g=partGroup(tank,0,y,0,i*tau/12);
+      spool(g,0,0,.381,.021,.035,brass).rotation.x=Math.PI/2;
+    }
+  }
+  for(const y of [.196,1.006])block(tank,-.401,y,.181,.045,.049,.297,brass);
+  block(tank,-.404,.602,.331,.089,.83,.021,patina,.009);
+  for(let i=0;i<=12;i++)block(tank,-.413,.242+i*.06,.346,i%3?.031:.062,.009,.015,brass);
+  const arch=partGroup(groups.exit,2.911,.62,-.63,-Math.PI/2);
+  block(arch,0,0,0,1.063,.639,.044,patina,.024);
+  for(const s of [-1,1]){
+    block(arch,s*.488,0,.023,.016,.563,.016,brass);
+    block(arch,0,s*.276,.023,.982,.016,.016,brass);
+  }
+  for(const x of [-.32,-.16,0,.16,.32])block(arch,x,0,.024,.021,.533,.026,0x366456,.01);
+  const leaf=partGroup(groups.seedbox,-1.49,.485,1.611,Math.PI);
+  for(const x of [-.327,.327])for(const y of [-.066,.066])
+    spool(leaf,x,y,0,.016,.025,brass).rotation.x=Math.PI/2;
 }
 
 const firstAngle = Math.PI/4;
@@ -3286,7 +3822,8 @@ function animate(time = performance.now()) {
   const radius = 11.5;
   const horizontal = Math.cos(windowState.pitch)*radius;
   orbit.set(Math.sin(angle)*horizontal,Math.sin(windowState.pitch)*radius,Math.cos(angle)*horizontal);
-  let zoom = Math.max(3.89,4.57/aspect);
+  // Leave room for the back corner and the foot of the plinth in landscape.
+  let zoom = Math.max(4.24,4.57/aspect);
   if (inspected) {
     focusTarget.copy(focusPositions[inspected]);
     const [radiusX,radiusY] = inspectingHeld ? [.15,.14] : inspectionSizes[inspected] ?? [1.12,.64];

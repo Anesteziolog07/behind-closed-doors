@@ -1,4 +1,4 @@
-const CAMPAIGN_ROOMS = [{"id": "lighthouse", "title": "Последний сигнал", "caption": "Мастерская смотрителя после шторма.", "href": "lighthouse.html", "cover": "assets/cover-lighthouse.jpg", "saveKey": "lighthouse-last-signal-v1", "progressFlags": ["drawer", "diskFound", "cabinet", "lensFound", "fuseFound", "relayTouched", "lit", "chest", "keyFound"], "bonus": false}, {"id": "greenhouse", "title": "Зимняя оранжерея", "caption": "Саженцы для побережья ждут полива.", "href": "greenhouse.html", "cover": "assets/cover-greenhouse.jpg", "saveKey": "winter-greenhouse-v1", "progressFlags": ["drawer", "trayMoved", "elbowFound", "elbowIn", "seedboxOpen", "wheelFound", "waterOn", "keyFound"], "bonus": false}, {"id": "kitchen", "title": "Кухня садовника", "caption": "Тёплая кухня над летним садом.", "href": "kitchen.html", "cover": "assets/cover-kitchen.jpg", "saveKey": "north-bay-kitchen-v1", "progressFlags": ["started", "partFound", "engineRun", "keyFound"], "bonus": false}, {"id": "rail", "title": "Станция на перевале", "caption": "Дежурная комната у горной железной дороги.", "href": "rail.html", "cover": "assets/cover-rail.jpg", "saveKey": "north-bay-rail-v1", "progressFlags": ["started", "partFound", "engineRun", "keyFound"], "bonus": false}, {"id": "studio", "title": "Монтажная", "caption": "Старая киноплёнка и город под дождём.", "href": "studio.html", "cover": "assets/cover-studio.jpg", "saveKey": "north-bay-studio-v1", "progressFlags": ["started", "partFound", "engineRun", "keyFound"], "bonus": false}, {"id": "observatory", "title": "Ночная обсерватория", "caption": "Звёздная карта над облаками.", "href": "observatory.html", "cover": "assets/cover-observatory.jpg", "saveKey": "north-bay-observatory-v1", "progressFlags": ["started", "partFound", "engineRun", "keyFound"], "bonus": false}, {"id": "printshop", "title": "Типография у канала", "caption": "Ручной пресс в доме на берегу канала.", "href": "printshop.html", "cover": "assets/cover-printshop.jpg", "saveKey": "north-bay-printshop-v1", "progressFlags": ["started", "partFound", "engineRun", "keyFound"], "bonus": false}, {"id": "archive", "title": "Тайный архив", "caption": "Комната за собранным панно.", "href": "archive.html", "cover": "assets/view-archive.jpg", "saveKey": "north-bay-archive-v1", "progressFlags": ["started", "partFound", "engineRun", "keyFound"], "bonus": true}];
+const CAMPAIGN_ROOMS = [{"id": "lighthouse", "title": "Последний сигнал", "caption": "Мастерская смотрителя после шторма.", "href": "lighthouse.html", "cover": "assets/cover-lighthouse.jpg", "saveKey": "lighthouse-last-signal-v1", "progressFlags": ["cellFound", "drawer", "diskFound", "cabinet", "lensFound", "fuseFound", "relayTouched", "lit", "chest", "keyFound"], "bonus": false}, {"id": "greenhouse", "title": "Зимняя оранжерея", "caption": "Саженцы для побережья ждут полива.", "href": "greenhouse.html", "cover": "assets/cover-greenhouse.jpg", "saveKey": "winter-greenhouse-v1", "progressFlags": ["benchKeyFound", "drawer", "trayMoved", "elbowFound", "elbowIn", "seedboxOpen", "wheelFound", "waterOn", "keyFound"], "bonus": false}, {"id": "kitchen", "title": "Кухня садовника", "caption": "Тёплая кухня над летним садом.", "href": "kitchen.html", "cover": "assets/cover-kitchen.jpg", "saveKey": "north-bay-kitchen-v1", "progressFlags": ["auxFound", "started", "partFound", "engineRun", "keyFound"], "bonus": false}, {"id": "rail", "title": "Станция на перевале", "caption": "Дежурная комната у горной железной дороги.", "href": "rail.html", "cover": "assets/cover-rail.jpg", "saveKey": "north-bay-rail-v1", "progressFlags": ["auxFound", "started", "partFound", "engineRun", "keyFound"], "bonus": false}, {"id": "studio", "title": "Монтажная", "caption": "Старая киноплёнка и город под дождём.", "href": "studio.html", "cover": "assets/cover-studio.jpg", "saveKey": "north-bay-studio-v1", "progressFlags": ["auxFound", "started", "partFound", "engineRun", "keyFound"], "bonus": false}, {"id": "observatory", "title": "Ночная обсерватория", "caption": "Звёздная карта над облаками.", "href": "observatory.html", "cover": "assets/cover-observatory.jpg", "saveKey": "north-bay-observatory-v1", "progressFlags": ["auxFound", "started", "partFound", "engineRun", "keyFound"], "bonus": false}, {"id": "printshop", "title": "Типография у канала", "caption": "Ручной пресс в доме на берегу канала.", "href": "printshop.html", "cover": "assets/cover-printshop.jpg", "saveKey": "north-bay-printshop-v1", "progressFlags": ["auxFound", "started", "partFound", "engineRun", "keyFound"], "bonus": false}, {"id": "archive", "title": "Тайный архив", "caption": "Комната за собранным панно.", "href": "archive.html", "cover": "assets/view-archive.jpg", "saveKey": "north-bay-archive-v1", "progressFlags": ["auxFound", "started", "partFound", "engineRun", "keyFound"], "bonus": true}];
 const INVESTIGATION_ROOM_COUNT = 50;
 const Locale = (() => {
   const languages = [['ru','Русский','🇷🇺'],['en','English','🇬🇧'],['es','Español','🇪🇸'],
@@ -136,6 +136,56 @@ const Locale = (() => {
 Повернуть глобус|Spin the globe|Girar el globo|Faire tourner le globe|Globus drehen
 Пробные оттиски|Proof prints|Pruebas de imprenta|Épreuves|Probedrucke
 Картотека|Card catalogue|Fichero|Fichier|Kartei
+Батарейка|Battery|Pila|Pile|Batterie
+Часы смотрителя|Keeper’s clock|Reloj del farero|Pendule du gardien|Uhr des Wärters
+Открыть отсек|Open the compartment|Abrir el compartimento|Ouvrir le compartiment|Fach öffnen
+Закрыть отсек|Close the compartment|Cerrar el compartimento|Fermer le compartiment|Fach schließen
+Взять батарейку|Take the battery|Coger la pila|Prendre la pile|Batterie nehmen
+Вставить батарейку|Insert the battery|Insertar la pila|Insérer la pile|Batterie einsetzen
+Выключатель света|Light switch|Interruptor de luz|Interrupteur|Lichtschalter
+Открыть|Open|Abrir|Ouvrir|Öffnen
+Закрыть|Close|Cerrar|Fermer|Schließen
+Тумба|Cupboard|Armario bajo|Meuble bas|Unterschrank
+внизу шкафа. Батарейка — в часах.|below the coats. Battery in the clock.|bajo los abrigos. Pila en el reloj.|sous les manteaux. Pile dans la pendule.|unter den Mänteln. Batterie in der Uhr.
+На нижней дверце шкафа есть знак батарейки.|There is a battery symbol on the lower wardrobe door.|Hay una pila dibujada en la puerta inferior del armario.|Une pile est dessinée sur la porte du bas de l’armoire.|Auf der unteren Schranktür ist ein Batteriesymbol.
+Открой крышку под циферблатом настенных часов и возьми батарейку.|Open the cover below the clock face and take the battery.|Abre la tapa bajo la esfera del reloj y coge la pila.|Ouvre le cache sous le cadran de la pendule et prends la pile.|Öffne die Klappe unter dem Zifferblatt und nimm die Batterie.
+Внизу платяного шкафа лежит предохранитель.|The spare fuse is at the bottom of the wardrobe.|Hay un fusible en la parte inferior del armario.|Un fusible se trouve en bas de l’armoire.|Die Sicherung liegt unten im Kleiderschrank.
+Вставь батарейку в правую нижнюю дверцу и возьми предохранитель.|Put the battery in the lower right door and take the fuse.|Coloca la pila en la puerta inferior derecha y coge el fusible.|Insère la pile dans la porte en bas à droite et prends le fusible.|Setze die Batterie unten rechts in die Schranktür ein und nimm die Sicherung.
+Ключ от стола|Workbench key|Llave de la mesa|Clé de l’établi|Schlüssel zur Werkbank
+Взять ключ от стола|Take the workbench key|Coger la llave de la mesa|Prendre la clé de l’établi|Werkbankschlüssel nehmen
+Открыть ключом|Unlock with the key|Abrir con la llave|Ouvrir avec la clé|Aufschließen
+На ящике стола есть замочная скважина.|There is a keyhole in the workbench drawer.|El cajón de la mesa tiene cerradura.|Le tiroir de l’établi a une serrure.|Die Schublade hat ein Schlüsselloch.
+Открой правую дверцу тумбы под горшками рядом с дверью.|Open the right cupboard door under the pots near the exit.|Abre la puerta derecha del armario bajo las macetas junto a la salida.|Ouvre la porte droite du meuble sous les pots près de la sortie.|Öffne die rechte Schranktür unter den Töpfen beim Ausgang.
+У ключа короткая бородка.|The key has a short bit.|La llave tiene dientes cortos.|La clé a des dents courtes.|Der Schlüssel hat einen kurzen Bart.
+Открой ключом ящик стола для рассады.|Unlock the potting bench drawer with the key.|Abre con la llave el cajón de la mesa de cultivo.|Ouvre le tiroir de l’établi de rempotage avec la clé.|Öffne die Schublade am Pflanztisch mit dem Schlüssel.
+Термометр|Thermometer|Termómetro|Thermomètre|Thermometer
+Жетон станции|Station token|Ficha de la estación|Jeton de la gare|Bahnhofsmarke
+Светофильтр|Colour filter|Filtro de color|Filtre couleur|Farbfilter
+Лунный фильтр|Moon filter|Filtro lunar|Filtre lunaire|Mondfilter
+Ролик подачи|Feed roller|Rodillo de arrastre|Rouleau d’entraînement|Einzugsrolle
+Кольцо шифра|Cipher ring|Anillo de cifrado|Anneau de chiffrement|Chiffrierring
+Взять предмет|Take|Coger|Prendre|Nehmen
+Установить предмет|Fit|Instalar|Installer|Einsetzen
+Где раньше пекли хлеб?|Where did they bake bread?|¿Dónde horneaban el pan?|Où faisait-on cuire le pain ?|Wo wurde früher Brot gebacken?
+Открой дверцу духовки под кастрюлей.|Open the oven below the pot.|Abre el horno debajo de la olla.|Ouvre le four sous la marmite.|Öffne den Ofen unter dem Topf.
+Станционные часы остановились.|The station clock has stopped.|El reloj de la estación se ha parado.|L’horloge de la gare s’est arrêtée.|Die Bahnhofsuhr ist stehen geblieben.
+Выставь время первого рейса на часах под чемоданами.|Set the clock below the suitcases to the first departure time.|Pon en el reloj bajo las maletas la hora de la primera salida.|Règle l’horloge sous les valises sur l’heure du premier départ.|Stelle auf der Uhr unter den Koffern die erste Abfahrtszeit ein.
+На экране телевизора есть подсказка.|There is a clue on the TV screen.|Hay una pista en la pantalla del televisor.|Un indice se trouve sur l’écran de télévision.|Auf dem Fernseher gibt es einen Hinweis.
+Включи телевизор пультом и найди отмеченный ящик картотеки.|Use the remote to turn on the TV. Find the marked file drawer.|Enciende la tele con el mando y busca el cajón marcado del fichero.|Allume la télé avec la télécommande et cherche le tiroir indiqué du fichier.|Schalte den Fernseher mit der Fernbedienung ein und suche die markierte Schublade.
+Узоры на стене проявляются в темноте.|The marks on the wall glow in the dark.|Las marcas de la pared brillan en la oscuridad.|Les signes au mur brillent dans le noir.|Im Dunkeln leuchten die Zeichen an der Wand.
+Погаси свет. Код на стене у окна открывает ящик за правой дверцей тумбы.|Turn off the light. The code by the window opens the drawer behind the right cupboard door.|Apaga la luz. El código junto a la ventana abre el cajón tras la puerta derecha del mueble.|Éteins la lumière. Le code près de la fenêtre ouvre le tiroir derrière la porte droite du meuble.|Schalte das Licht aus. Der Code am Fenster öffnet die Schublade hinter der rechten Schranktür.
+В тумбе под книгами есть пометка переплётчика.|The bookbinder left a mark in the cupboard under the books.|El encuadernador dejó una nota en el armario bajo los libros.|Le relieur a laissé une note dans le meuble sous les livres.|Im Schrank unter den Büchern liegt eine Notiz des Buchbinders.
+Открой левую дверцу. Вытяни книги в указанном порядке.|Open the left door. Pull out the books in the order shown.|Abre la puerta izquierda. Saca los libros en el orden indicado.|Ouvre la porte gauche. Tire les livres dans l’ordre indiqué.|Öffne die linke Tür. Ziehe die Bücher in der gezeigten Reihenfolge heraus.
+В тумбе под окном есть схема каталога.|There is a catalogue diagram in the cupboard by the window.|Hay un esquema del catálogo en el armario junto a la ventana.|Un schéma du catalogue se trouve dans le meuble près de la fenêtre.|Im Schrank am Fenster ist ein Plan der Kartei.
+Открой обе дверцы тумбы. Совмести отмеченные строку и столбец в картотеке.|Open both cupboard doors. Find where the marked row and column meet in the filing cabinet.|Abre ambas puertas del armario. Busca el cruce de la fila y la columna marcadas en el fichero.|Ouvre les deux portes. Cherche le tiroir à l’intersection de la ligne et de la colonne indiquées.|Öffne beide Schranktüren. Suche in der Kartei den Schnittpunkt der markierten Zeile und Spalte.
+На основании устройства есть второе гнездо.|There is another socket on the base of the device.|Hay otro hueco en la base del aparato.|Il y a un second logement sur le socle de l’appareil.|Am Sockel des Geräts ist eine zweite Aussparung.
+Поставь круглую деталь в гнездо с таким же знаком.|Fit the round part into the socket with the matching symbol.|Coloca la pieza redonda en el hueco con el mismo símbolo.|Place la pièce ronde dans le logement portant le même symbole.|Setze das runde Teil in die Aussparung mit dem gleichen Zeichen.
+Станционные часы|Station clock|Reloj de la estación|Horloge de la gare|Bahnhofsuhr
+Перевести часы|Advance the hour hand|Adelantar la hora|Avancer les heures|Stundenzeiger vorstellen
+Перевести минуты|Advance the minute hand|Adelantar los minutos|Avancer les minutes|Minutenzeiger vorstellen
+Духовка|Oven|Horno|Four|Backofen
+Открыть духовку|Open the oven|Abrir el horno|Ouvrir le four|Backofen öffnen
+Закрыть духовку|Close the oven|Cerrar el horno|Fermer le four|Backofen schließen
 Выдвинуть ящик {0}|Slide drawer {0}|Mover el cajón {0}|Faire coulisser le tiroir {0}|Schublade {0} verschieben
 Задвинуть ящик {0}|Close drawer {0}|Cerrar el cajón {0}|Fermer le tiroir {0}|Schublade {0} schließen
 Передвинуть подушку|Move the cushion|Mover el cojín|Déplacer le coussin|Kissen verschieben
@@ -156,7 +206,6 @@ const Locale = (() => {
 Кресло у окна|Reading chair|Sillón junto a la ventana|Fauteuil près de la fenêtre|Sessel am Fenster
 Модель парусника|Model sailboat|Velero en miniatura|Maquette de voilier|Modellsegelboot
 Лампа у окна|Window lamp|Lámpara de la ventana|Lampe de fenêtre|Fensterlampe
-Повернуть часы|Wind the clock|Dar cuerda al reloj|Remonter la pendule|Uhr aufziehen
 Открыть или закрыть ставни|Open or close the shutters|Abrir o cerrar las contraventanas|Ouvrir ou fermer les volets|Fensterläden öffnen oder schließen
 Подвесное кашпо|Hanging planter|Maceta colgante|Jardinière suspendue|Hängeampel
 Эфир|On air|Al aire|En direct|Auf Sendung
@@ -189,7 +238,6 @@ const Locale = (() => {
 Линза собирает свет.|The lens focuses the light.|La lente concentra la luz.|La lentille concentre la lumière.|Die Linse bündelt das Licht.
 Диск задаёт рисунок.|The disc sets the pattern.|El disco define el patrón.|Le disque détermine le motif.|Die Scheibe bestimmt das Muster.
 Запасной предохранитель|The spare fuse|El fusible de repuesto|Le fusible de rechange|Die Ersatzsicherung
-закреплён на рации.|is clipped to the radio.|está sujeto a la radio.|est fixé à la radio.|steckt am Funkgerät.
 НАСТРОЙКА|CALIBRATION|AJUSTE|RÉGLAGE|JUSTIERUNG
 КАНАЛ|CHANNEL|CANAL|CANAL|KANAL
 ФИЛЬТР|FILTER|FILTRO|FILTRE|FILTER
@@ -251,8 +299,6 @@ const Locale = (() => {
 Посмотри на карту у окна и набери номера бакенов от дальнего к ближнему.|Read the chart by the window and enter the buoy numbers, farthest first.|Mira el mapa junto a la ventana e introduce los números de las boyas, de la más lejana a la más cercana.|Lis la carte près de la fenêtre et saisis les numéros des bouées, de la plus éloignée à la plus proche.|Lies die Karte am Fenster und gib die Bojennummern ein, beginnend mit der fernsten.
 В открытом шкафу что-то лежит.|Something is inside the open cabinet.|Hay algo en el armario abierto.|Il y a quelque chose dans l’armoire ouverte.|Im offenen Schrank liegt etwas.
 Возьми линзу с полки шкафа.|Take the lens from the cabinet shelf.|Coge la lente del estante del armario.|Prends la lentille sur l’étagère de l’armoire.|Nimm die Linse aus dem Schrankfach.
-В фонаре нет предохранителя. Осмотри оборудование со всех сторон.|The lantern is missing a fuse. Examine the equipment from all sides.|Al farol le falta un fusible. Examina el equipo por todos lados.|Il manque un fusible à la lanterne. Examine le matériel sous tous les angles.|Der Laterne fehlt eine Sicherung. Sieh dir die Geräte von allen Seiten an.
-Поверни рацию и сними запасной предохранитель с задней стенки.|Turn the radio around and take the spare fuse from the back.|Gira la radio y coge el fusible de repuesto de la parte trasera.|Retourne la radio et prends le fusible de rechange à l’arrière.|Drehe das Funkgerät um und nimm die Ersatzsicherung von der Rückseite.
 Рядом с ковром стоит сигнальный фонарь.|The signal lantern stands by the rug.|El farol de señales está junto a la alfombra.|La lanterne de signalisation se trouve près du tapis.|Die Signallaterne steht neben dem Teppich.
 Установи в фонарь диск, линзу и предохранитель.|Fit the disc, lens and fuse into the lantern.|Coloca el disco, la lente y el fusible en el farol.|Installe le disque, la lentille et le fusible dans la lanterne.|Setze Scheibe, Linse und Sicherung in die Laterne ein.
 На фонаре два регулятора. Смотритель записал их положения рядом с рабочим местом.|The lantern has two settings. The keeper wrote them down near the workbench.|El farol tiene dos mandos. El farero anotó sus posiciones cerca del banco de trabajo.|La lanterne a deux réglages. Le gardien les a notés près de l’établi.|Die Laterne hat zwei Regler. Der Wärter hat die Einstellungen nahe der Werkbank notiert.

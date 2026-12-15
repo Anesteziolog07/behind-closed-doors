@@ -119,21 +119,22 @@ document.addEventListener('click',event => {
 
 const doorway = [3.03,1.42,-.626];
 const windowWeather = 'snow';
-const fixedInspections = ['observation','bench','seedbox','pump','distribution','tags','exit','wateringCan'];
 const inspectionForeground = {};
 const decorActions = {};
 const pressureTarget = [1,2,3];
+let benchKey;
 const inventory = {
+  benchKey:['Ключ от стола','bench','benchUnlocked'],
   elbow: ['Медное колено','pump','elbowIn'],
   wheel: ['Рукоятка вентиля','pump','wheelIn'],
   filter: ['Фильтр','tank','filterIn'],
   key: ['Ключ','exit','won'],
 };
 const inspectionSizes = {
-  bench:[1.02,.58], journal:[.39,.32], seedbox:[.45,.32], pump:[1.08,.88], tank:[.65,.79], exit:[.83,1.23],
+  bench:[1.02,.58], journal:[.39,.32], seedbox:[.496,.415], pump:[1.08,.88], tank:[.65,.79], exit:[.83,1.23],
   observation:[.91,1.02], distribution:[.64,.52], tags:[.72,.38], wateringCan:[.39,.33],
 };
-const inspectionAngles = {journal:.09,pump:Math.PI/2,observation:0,distribution:-Math.PI/2};
+const inspectionAngles = {bench:0,tags:Math.PI,seedbox:Math.PI,exit:-Math.PI/2,tank:Math.PI,journal:.09,pump:Math.PI/2,observation:0,distribution:-Math.PI/2};
 const inspectionElevations = {bench:12,journal:23,seedbox:5,pump:0,tank:8.7,exit:4.7,
   observation:0,distribution:0,tags:3,wateringCan:6};
 const journalLines = ['Ключ на поплавке.','Пусти воду через щит.','Запасная рукоять','в ящике под цветами.','Нормы полива — на бирках.'];
@@ -178,6 +179,7 @@ const seedSigns = ['Лист','Росток','Цветок'];
 const seedOrder = [2,0,1];
 const seedDialPositions = [-1.29,-1.49,-1.69];
 const newGame = () => ({
+  benchKeyFound:false,benchUnlocked:false,
   drawer:false, trayMoved:false, elbowFound:false, elbowIn:false, waterOn:false,
   seedboxOpen:false, seedMarks:[0,0,0], wheelFound:false, wheelIn:false, valveOpen:false,
   flow:[4,2,0], flowReady:false, filterFound:false, filterIn:false,
@@ -219,11 +221,13 @@ function resolvePuzzles() {
     pressureTarget.every((count,i) => game.flow[i]===count);
   if (opensBox) game.seedboxOpen = true;
   if (startsWater) game.waterOn = true;
-  if (balancesFlow) game.flowReady = true;
+  if (balancesFlow) {game.flowReady = true; playEffect('drawer')}
   return opensBox || startsWater || balancesFlow;
 }
 function getHints() {
   return [
+    [!game.benchKeyFound,'На ящике стола есть замочная скважина.','Открой правую дверцу тумбы под горшками рядом с дверью.','bench-key'],
+    [!game.benchUnlocked,'У ключа короткая бородка.','Открой ключом ящик стола для рассады.','bench-lock'],
     [!game.elbowFound,'Осмотри стол для рассады и то, что под столешницей.','Выдвинь ящик и переложи лоток с семенами на стол.', 'elbow'],
     [!game.elbowIn,'Для медного колена есть подходящее гнездо.','Поставь деталь в пустое гнездо щита на западной стене.', 'install'],
     [!routeShape(),'Поверни секции так, чтобы вода прошла через каждую.','Начни у левого штуцера, повернув первую секцию вниз. Проследи непрерывный путь до правого штуцера через все 16 секций.', 'pipes'],
@@ -260,6 +264,7 @@ const seedArt = [];
 let flowArt, filterCartridge, tankFilter, filterHatch, outdoorExit;
 const trayMotion = {progress:0};
 function heldModel(item) {
+  if(item==='benchKey')return benchKey;
   if (item === 'filter') return filterCartridge;
   return item === 'wheel' ? seedWheel : groups[item];
 }
@@ -296,9 +301,12 @@ function paintSeedSign(ctx,mark,x,y,size,color) {
 
 function paintSeedLock() {
   seedArt.forEach(({ctx,w,h,texture},index) => {
-    ctx.fillStyle = '#29423a';
+    const shade=ctx.createLinearGradient(0,0,0,h);
+    shade.addColorStop(0,'#45655d');shade.addColorStop(.4,'#224438');shade.addColorStop(1,'#111f25');
+    ctx.fillStyle=shade;
     ctx.fillRect(0,0,w,h);
-    paintSeedSign(ctx,game.seedMarks[index],w/2,h/2,h,'#fae2ad');
+    ctx.strokeStyle='#ffe2a8';ctx.lineWidth=2;ctx.strokeRect(4,4,w-8,h-8);
+    paintSeedSign(ctx,game.seedMarks[index],w/2,h/2,h*.85,'#fae2ad');
     texture.needsUpdate = true;
   });
 }
@@ -344,8 +352,15 @@ function paintPipeBoard() {
     const y = top + Math.floor(index/pipeSide)*size;
     const cx = x+size/2;
     const cy = y+size/2;
-    ctx.fillStyle = (index+Math.floor(index/pipeSide))%2 ? '#506e62' : '#557268';
+    const enamel=ctx.createLinearGradient(x,y,x+size*.4,y+size);
+    enamel.addColorStop(0,'#658478');enamel.addColorStop(.47,'#446358');enamel.addColorStop(1,'#28463d');
+    ctx.fillStyle=enamel;
     ctx.fillRect(x+2,y+2,size-4,size-4);
+    ctx.strokeStyle='#ffe8905a';ctx.lineWidth=2;ctx.strokeRect(x+5,y+5,size-10,size-10);
+    for(const offset of [11,size-11]){
+      ctx.fillStyle='#23342c';ctx.beginPath();ctx.arc(x+offset,y+offset,4,0,2*Math.PI);ctx.fill();
+      ctx.fillStyle='#b69257';ctx.fillRect(x+offset-3,y+offset-1,6,2);
+    }
     if (index===missingElbow && !game.elbowIn) {
       ctx.fillStyle = '#263d36';
       ctx.fillRect(x+8,y+8,size-16,size-16);
@@ -419,6 +434,7 @@ function makeWinterGlass() {
   }).texture;
 }
 function prepareModels() {
+  if(game.elbowFound||game.drawer||game.trayMoved||game.elbowIn||game.waterOn||game.won)game.benchKeyFound=game.benchUnlocked=true;
   const frost = makeWinterGlass();
   plaque('north',[-2.77,2.067,-2.735],.74,1.963,0,frost);
   plaque('north',[1.1725,2.067,-2.735],3.935,1.963,0,frost);
@@ -477,9 +493,10 @@ function prepareModels() {
 function updateRoom() {
   paintPipeBoard();
   paintSeedLock();
-  seedWheel.visible = game.seedboxOpen && !game.wheelFound;
+  benchKey.visible=!game.benchKeyFound;
+  seedWheel.visible = game.seedboxOpen && !game.seedShut && !game.wheelFound;
   valveWheel.visible = game.wheelIn;
-  filterCartridge.visible = game.flowReady && !game.filterFound;
+  filterCartridge.visible = game.flowReady && !game.filterShut && !game.filterFound;
   outdoorExit.visible = game.won;
   tankFilter.visible = game.filterIn;
   paintFlow();
@@ -488,14 +505,18 @@ function updateRoom() {
 }
 function updateModels(ease) {
   const slide = game.drawer ? .66 : 0;
+  // Slide the box clear of the bench before lifting the lid past its apron.
+  const extended=approach(groups.seedbox.position,'z',inspected==='seedbox'?-.55:0,ease);
+  focusPositions.seedbox.set(-1.49,.50-.24*groups.seedbox.position.z,1.84+groups.seedbox.position.z);
+  const reach=THREE.MathUtils.smoothstep(-groups.seedbox.position.z,.34,.52);
   const moved = [
+    extended,
     approach(groups.drawer.position,'z',slide,ease),
     approach(trayMotion,'progress',game.trayMoved ? 1 : 0,reducedMotion ? 1 : ease*.60),
     approach(doorPivot.rotation,'y',game.won ? 1.48 : 0,ease),
-    approach(seedLid.rotation,'x',game.seedboxOpen ? .49 : 0,ease),
-    approach(seedLid.position,'z',game.seedboxOpen ? 2.19 : 2.03,ease),
+    approach(seedLid.rotation,'x',game.seedboxOpen && !game.seedShut ? .39+.73*reach : 0,ease),
     approach(valveWheel.rotation,'x',game.valveOpen ? Math.PI/2 : 0,ease),
-    approach(filterHatch.position,'y',game.flowReady ? .94 : 1.17,ease),
+    approach(filterHatch.position,'y',game.flowReady && !game.filterShut ? .98 : 1.17,ease),
   ].some(Boolean);
   const waterTarget = game.waterOn && game.filterIn ? 1.22 : .29;
   const level = reducedMotion ? waterTarget : waterHeight+(waterTarget-waterHeight)*ease*.55;
@@ -510,7 +531,7 @@ function updateModels(ease) {
   groups.tray.position.set(-.61*transfer,.29*lift-.112*settle,
     THREE.MathUtils.lerp(groups.drawer.position.z,.018,transfer));
   groups.elbow.position.z = groups.drawer.position.z;
-  groups.tray.visible &&= game.drawer;
+  groups.tray.visible &&= game.drawer || game.trayMoved;
   groups.elbow.visible &&= game.drawer && !game.elbowFound;
   groups.key.visible &&= !game.keyFound;
 }
@@ -538,6 +559,35 @@ function prepareSeedbox() {
   box.add(seedLid);
   panel(seedLid,[.74,.048,.42],[0,0,-.196],edge);
   panel(seedLid,[.61,.012,.31],[0,.03,-.20],wood);
+  const fern=canvasTexture(768,392,(c,w,h)=>{
+    c.strokeStyle=c.fillStyle='#edc786';
+    c.lineWidth=4;c.strokeRect(12,12,w-24,h-24);
+    c.lineWidth=1.5;c.strokeRect(22,22,w-44,h-44);
+    c.translate(w/2,h/2);
+    for (const sign of [-1,1]) {
+      c.save();c.scale(sign,1);
+      c.lineWidth=4;
+      c.beginPath();c.moveTo(0,118);c.bezierCurveTo(100,118,221,94,291,-75);c.stroke();
+      for (let i=0;i<8;i++){
+        c.save();c.translate(65+29*i,112-2.7*i*i-2*i);c.rotate(-i*.16);
+        for(const a of [-.65,.65]){
+          c.save();c.rotate(a);c.beginPath();c.ellipse(32,0,31,9,0,0,tau);c.fill();c.restore();
+        }
+        c.restore();
+      }
+      c.restore();
+    }
+    c.lineWidth=5;c.beginPath();c.arc(0,-29,95,0,tau);c.stroke();
+    paintSeedSign(c,1,0,-31,132,'#edc786');
+  });
+  detailPlane(seedLid,0,-.025,-.196,.684,.351,fern.texture).rotation.set(Math.PI/2,0,Math.PI);
+  for(const x of [-1.745,-1.235]){
+    panel(box,[.048,.033,.84],[x,.331,1.993],metal);
+    panel(box,[.067,.045,.112],[x,.32,1.60],edge);
+    panel(seedLid,[.085,.024,.021],[x+1.49,.025,-.404],metal);
+    panel(seedLid,[.036,.016,.392],[x+1.49,.032,-.197],metal);
+    panel(box,[.029,.221,.022],[x+(x<-1.49?-.055:.055),.486,1.612],metal);
+  }
   for (const x of seedDialPositions) {
     panel(box,[.153,.146,.028],[x,.49,1.605],metal);
     const art = canvasTexture(100,100,()=>{});
@@ -594,18 +644,25 @@ function prepareSeedbox() {
 
 function paintFlow() {
   const {ctx,w,h,texture} = flowArt;
-  const colors = ['#d3ad6b','#a1c17d','#77c1c6'];
-  ctx.fillStyle = '#213b36';ctx.fillRect(0,0,w,h);
+  const colors = ['#ffc46d','#bcdf80','#65dcde'];
+  const ground=ctx.createLinearGradient(0,0,0,h);
+  ground.addColorStop(0,'#2e5552');ground.addColorStop(1,'#0e2426');
+  ctx.fillStyle=ground;ctx.fillRect(0,0,w,h);
+  ctx.strokeStyle='#e3b571';ctx.lineWidth=2;ctx.strokeRect(4,4,w-8,h-8);
+  ctx.fillStyle='#daad61';ctx.fillRect(26,65,w-52,2);
   printLine(ctx,'РАСПРЕДЕЛИТЕЛЬ',w/2,36,35,'#f1d7a1');
   for (let i=0;i<3;i++) {
     const x = w*(.195+.305*i);
-    paintSeedSign(ctx,i,x,108,74,colors[i]);
+    ctx.fillStyle='#102523';ctx.fillRect(x-53,78,106,186);
+    ctx.strokeStyle='#997643';ctx.strokeRect(x-53,78,106,186);
+    paintSeedSign(ctx,i,x,112,68,colors[i]);
     for (let bar=0;bar<4;bar++) {
       ctx.fillStyle = bar<game.flow[i] ? colors[i] : '#38534a';
       ctx.fillRect(x-40,236-bar*29,80,20);
+      ctx.fillStyle='#ffffff4d';ctx.fillRect(x-40,236-bar*29,80,3);
     }
-    printLine(ctx,game.flow[i],x,276,37,'#fae2ad');
-    printLine(ctx,i===2 ? '↶' : '→',x,308,36,'#edd19e');
+    printLine(ctx,game.flow[i],x,288,37,'#fae2ad');
+    printLine(ctx,i===2 ? '↶' : '→',x,325,31,'#edd19e');
   }
   texture.needsUpdate = true;
 }
@@ -677,7 +734,13 @@ function prepareGreenhouseDetails() {
   detailBox(distribution,[.035,.83,.9],dark,[2.82,1.67,1.52]);
   flowArt = canvasTexture(480,350,()=>{});
   plaque('distribution',[2.796,1.77,1.52],.86,.66,-Math.PI/2,flowArt.texture);
+  for(const z of [1.072,1.967])for(const y of [1.225,2.068]){
+    spool(distribution,2.816,y,z,.021,.063,gold).rotation.z=Math.PI/2;
+    block(distribution,2.781,y,z,.008,.006,.026,dark).rotation.x=.64;
+  }
   for (const z of [1.255,1.52,1.785]) {
+    const ring=rim(distribution,2.755,1.415,z,.083,.012,gold);
+    ring.rotation.y=Math.PI/2;
     const knob = detailMesh(distribution,new THREE.CylinderGeometry(.076,.081,.099,18),teal,[2.774,1.415,z]);
     knob.rotation.z = Math.PI/2;
     const inset = detailBox(distribution,[.017,.020,.069],gold,[2.718,1.415,z]);
@@ -685,6 +748,8 @@ function prepareGreenhouseDetails() {
   }
   detailBox(distribution,[.039,.228,.58],dark,[2.797,1.163,1.52]);
   filterHatch = detailBox(distribution,[.063,.232,.58],teal,[2.737,1.17,1.52]);
+  block(filterHatch,-.043,.006,0,.026,.037,.284,gold,.009);
+  for(const side of [-1,1])block(filterHatch,-.035,.006,.133*side,.019,.062,.047,dark);
   function cartridge(parent,x,y,z) {
     const filter = new THREE.Group();
     filter.position.set(x,y,z);
@@ -702,7 +767,7 @@ function prepareGreenhouseDetails() {
   tankFilter = cartridge(groups.tank,1.26,.62,1.90);
 
   const leaves = [roomMaterial(0x477f54),roomMaterial(0x83a96b),roomMaterial(0x226052)];
-  for (const [n,x] of [-2.55,-.48].entries()) {
+  for (const [n,x] of [-2.801].entries()) {
     const pot = detailMesh(groups.north,new THREE.CylinderGeometry(.191,.126,.24,16),wood,[x,2.48,-2.47]);
     pot.castShadow = true;
     for (const dx of [-.105,.105]) {
@@ -718,7 +783,9 @@ function prepareGreenhouseDetails() {
 }
 
 function prepareControls() {
-  bindControl(groups.observation,'observation','Посмотреть в окно',openWindowView);
+  bindControl(groups.observation,'observation','Посмотреть в окно',openWindowView,()=>!game.curtainsClosed);
+  lidControl(seedLid,'seedbox','seedboxOpen','seedShut');
+  lidControl(filterHatch,'distribution','flowReady','filterShut','drawer');
   [1.255,1.52,1.785].forEach((z,i) => {
     const next = (i+1)%3;
     controlBox('distribution','distribution',[2.702,1.415,z],[.105,.171,.171],
@@ -730,14 +797,17 @@ function prepareControls() {
       },() => game.waterOn && !game.flowReady && game.flow[i]>0 && game.flow[next]<4);
   });
   controlBox('distribution','distribution',[2.706,1.173,1.52],[.103,.18,.34],'Взять фильтр',
-    () => take('filter'),() => game.flowReady && !game.filterFound);
+    () => take('filter'),() => game.flowReady && !game.filterShut && !game.filterFound);
   controlBox('tank','tank',[1.26,.62,1.89],[.24,.22,.21],'Установить фильтр',
     () => useAt('filter'),() => held('filter'));
-  bindControl(groups.drawer,'bench','Выдвинуть ящик',() => {
-    game.drawer = true;
-    playEffect('drawer');
-    update();
-  },() => !game.drawer);
+  bindControl(groups.drawer,'bench',()=>game.drawer?'Задвинуть ящик':game.benchUnlocked?'Выдвинуть ящик':'Открыть ключом',()=>{
+    if(!game.benchUnlocked){
+      if(!held('benchKey')){playEffect('switch');return}
+      useAt('benchKey');if(!game.benchUnlocked)return;
+    }
+    game.drawer=!game.drawer;
+    playEffect(game.drawer?'drawer':'drawer-close');update();
+  });
   bindControl(groups.tray,'bench','Отодвинуть лоток',() => {game.trayMoved = true; update();},
     () => game.drawer && !game.trayMoved);
   controlBox('elbow','bench',[1.35,.956,-1.84],[.28,.08,.28],'Взять медное колено',() => take('elbow'),
@@ -746,12 +816,12 @@ function prepareControls() {
     controlBox('seedbox','seedbox',[x,.49,1.577],[.156,.146,.034],
       () => t('Знак {0}: {1}',i+1,t(seedSigns[game.seedMarks[i]])),() => {
         game.seedMarks[i] = (game.seedMarks[i]+1)%seedSigns.length;
-        if (game.seedMarks.every((mark,j) => mark===seedOrder[j])) playEffect('drawer');
+        if (game.seedMarks.every((mark,j) => mark===seedOrder[j])) playEffect('door');
         update();
       },() => !game.seedboxOpen);
   });
   controlBox('seedbox','seedbox',[-1.49,.552,1.83],[.24,.072,.24],'Взять рукоятку',
-    () => take('wheel'),() => game.seedboxOpen && !game.wheelFound);
+    () => take('wheel'),() => game.seedboxOpen && !game.seedShut && !game.wheelFound);
   controlBox('pump','pump',[-2.522,1.104,-.055],[.10,.23,.23],
     () => game.wheelIn ? 'Открыть вентиль' : 'Установить рукоятку',() => {
       if (!game.wheelIn) return useAt('wheel');
@@ -823,8 +893,9 @@ function useAt(item) {
   if (!selected || selected === item) put(item);
 }
 function puzzleChanged(repaint) {
+  const before=effectCount;
   if (resolvePuzzles()) {
-    playEffect('switch');
+    if(effectCount===before)playEffect('switch');
     update();
   } else {
     save();
@@ -1064,7 +1135,8 @@ const weatherCanvas = byId('windowWeather');
 const weatherContext = weatherCanvas.getContext('2d');
 const weatherDrops = Array.from({length:96}, () => [Math.random(),Math.random(),Math.random()]);
 const windowIsOpen = () => !windowView.hidden;
-const canRotateInspection = id => Boolean(id && !fixedInspections.includes(id) && !decorActions[id]);
+const canRotateInspection = id => id==='held' || id==='lamp' || id==='journal' ||
+  (id==='keepsake' && roomId!=='archive');
 
 function openWindowView() {
   windowView.dataset.weather = windowWeather;
@@ -1278,7 +1350,7 @@ function partGroup(parent,x=0,y=0,z=0,rotation=0) {
   parent.add(part);
   return part;
 }
-function block(parent,x,y,z,w,h,d,mat,round=0) {
+function shapedBox(w,h,d,round) {
   const shape = round ? new THREE.BoxGeometry(w,h,d,5,5,5) : new THREE.BoxGeometry(w,h,d);
   if (round) {
     const p=shape.attributes.position,n=shape.attributes.normal;
@@ -1300,7 +1372,10 @@ function block(parent,x,y,z,w,h,d,mat,round=0) {
       p.setXYZ(i,v.x,v.y,v.z);
     }
   }
-  return fixedDetail(parent,shape,mat,x,y,z);
+  return shape;
+}
+function block(parent,x,y,z,w,h,d,mat,round=0) {
+  return fixedDetail(parent,shapedBox(w,h,d,round),mat,x,y,z);
 }
 function spool(parent,x,y,z,r,h,mat,top=r) {
   return fixedDetail(parent,new THREE.CylinderGeometry(top,r,h,24),mat,x,y,z);
@@ -1349,7 +1424,6 @@ function furnishingStation(id,name,wall,xyz,angle,extent,tilt,action) {
   stations[id]=[name,xyz,wall,[id]];
   focusPositions[id]=model.position.clone();
   if(wall) rotatedSurfaces[wall].push(id);
-  fixedInspections.push(id);
   inspectionAngles[id]=angle;
   inspectionElevations[id]=tilt;
   inspectionSizes[id]=extent;
@@ -1416,6 +1490,7 @@ function buildLibrary(position,wall,angle,scale=1,id='books') {
     detailPlane(book,0,0,.191,w-.006,height,art);
     books.push(book);
     const move=value=>{
+      if(roomId==='printshop' && value!==-1 && value!==current)volumeMoved(value+1);
       current=value;
       playEffect('pages');needsShadow=true;
     };
@@ -1447,11 +1522,9 @@ function hangingPlant(parent,x,y,z,scale,flowers=false){
     const a=2.094*i;
     piping(planter,[[.193*Math.cos(a),.11,.193*Math.sin(a)],[.09*Math.cos(a),.4,.09*Math.sin(a)],[0,.66,0]],.008,timber.brass);
   }
+  rosette(planter,0,.134,0,1.08);
   for(let i=0;i<14;i++){
     const a=i*2.39;
-    const leaf=lowOval(planter,[.181*Math.cos(a),.19+.078*Math.sin(i*3),.181*Math.sin(a)],
-      [.064,.148,.047],finishColor([0x46694d,0x688848,0x82954a,0x2d5940][i%4]));
-    leaf.rotation.set(Math.sin(a)*1.21,0,-Math.cos(a)*1.23);
     if(i%4===0){
       const vx=.239*Math.cos(a),vz=.239*Math.sin(a);
       piping(planter,[[vx*.55,.16,vz*.55],[vx,.111,vz],[vx*1.12,-.14,vz*1.12],[vx,-.38-i*.012,vz]],.009,finishColor(0x57733f));
@@ -1465,8 +1538,7 @@ function hangingPlant(parent,x,y,z,scale,flowers=false){
 }
 function wallLamp(position,wall,angle) {
   const node=furnishingStation('sconce','Настенный светильник',wall,position,angle,[.4,.5],0,()=>{
-    workshopDim=!workshopDim;
-    playEffect('switch');needsShadow=true;
+    toggleRoomLight();
   });
   block(node,0,.03,.008,.176,.32,.067,timber.dark,.03);
   piping(node,[[0,.03,.018],[0,.125,.18],[0,.10,.27],[0,.024,.27]],.025,timber.brass);
@@ -1530,7 +1602,9 @@ function prepareInterior() {
   roomLights.key.shadow.radius=2;
   if(roomId==='lighthouse') buildWorkshop();
   else buildOtherInterior();
+  fitRoom();
   batchWoodwork();
+  finishSurfaces();
 }
 function updateInterior(ease,time){
   for(const step of furnishings) if(step(ease,time))needsShadow=true;
@@ -1542,12 +1616,14 @@ function resetInterior(){
 function buildOtherInterior(){
   if(roomId==='greenhouse'){
     dressGreenhouse();
+    pottingCabinet();
     buildLibrary([-2.801,1.631,1.246],'west',Math.PI/2,.84);
     wallLamp([-.277,2.52,-2.52],'north',0);
   } else {
     buildLibrary([2.191,1.79,-2.308],'north',0,.729);
-    wallLamp([1.58,2.749,-2.464],'north',0);
+    wallLamp([1.415,2.692,-2.464],'north',0);
     dressChapter();
+    furnishChapter();
   }
 }
 
@@ -1586,19 +1662,19 @@ function benchSeat(position,angle,length,color,base) {
   const pillow=partGroup(bench,-.191,.738,-.04,.04);
   block(pillow,0,0,0,.432,.374,.16,0xffcb76,.078);
   for(const x of [-.154,-.118,.118,.154])block(pillow,x,0,.079,.014,.243,.006,color);
-  pillow.rotation.set(-.263,0,.19);
+  pillow.rotation.set(-.226,0,.058);
   shadowAt(bench,0,.005,0,length*1.52,1.07);
   furnishings.push(ease=>[approach(pillow.position,'x',moved?.188:-.191,ease),
-    approach(pillow.rotation,'z',moved?-.24:.19,ease)].some(Boolean));
+    approach(pillow.rotation,'z',moved?-.064:.058,ease)].some(Boolean));
   furnitureReset.push(()=>{moved=false});
 }
 function dressGreenhouse(){
   const {dark,oak}=timber;
   swingBasket([1.32,2.395,-2.195],'north',1.14);
   hangingPlant(groups.south,-2.32,2.426,2.364,1.048,true);
-  hangingPlant(groups.east,2.727,2.462,.548,.968);
+  hangingPlant(groups.east,2.727,2.462,.493,.968);
   hangingPlant(groups.west,-2.831,2.501,2.12,1,true);
-  benchSeat([1.392,.057,.573],-.31,1.37,0x337570,dark);
+  benchSeat([1.332,.057,.487],0,1.37,0x337570,dark);
   inspectionForeground.bench=['cushion'];
   inspectionForeground.tank=['cushion'];
   inspectionForeground.distribution=['cushion'];
@@ -1615,17 +1691,30 @@ function dressGreenhouse(){
   spool(citrus,0,.444,0,.357,.039,0xf5c587);
   const tree=partGroup(citrus,0,.61,0);
   piping(tree,[[0,0,0],[.045,.336,.039],[-.038,.68,-.023],[0,.864,0]],.045,oak);
-  for(let i=0;i<5;i++){
-    const a=2.399*i, x=.291*Math.cos(a),z=.284*Math.sin(a),y=.48+i*.101;
-    piping(tree,[[0,.208,0],[x*.74,y-.144,z*.74],[x,y,z]],.023,oak);
-    lowOval(tree,[x,y,z],[.295,.257,.268],finishColor([0x486237,0x63833b,0x365734][i%3]));
-    for(let n=0;n<6;n++){
-      const b=n*2.39;
-      const pos=[x+.217*Math.cos(b), y+.101+.127*Math.sin(b*5),z+.234*Math.sin(b)];
-      lowOval(tree,pos,[.111,.128,.145],finishColor(n%2?0x759842:0x487136)).rotation.z=b;
-      if(n%2)lowOval(tree,[pos[0]*1.17,pos[1]-.136,pos[2]*1.17],[.083,.086,.084],finishColor(0xff9124));
-    }
+  spool(citrus,0,.512,0,.399,.018,0xf2b56b);
+  spool(citrus,0,.151,0,.304,.032,0xf2b56b);
+  for(let i=0;i<16;i++){
+    const a=i*2.399,r=.113+.039*(i%6);
+    spool(citrus,r*Math.sin(a),.62,r*Math.cos(a),.027+i%4*.006,.02,i%2?0xa36944:0x835336);
   }
+  foliage(tree,leaf=>{
+    for(let i=0;i<8;i++){
+      const a=2.399*i, r=.347-.025*i,x=r*Math.cos(a),z=r*Math.sin(a),y=.48+i*.082;
+      piping(tree,[[0,.208,0],[x*.74,y-.144,z*.74],[x,y,z]],.022,oak);
+      for(let n=0;n<16;n++){
+        const b=a+n*2.399;
+        const reach=.217+.079*Math.cos(n*4.77);
+        leaf(x,y,z,b,reach,.026+.182*Math.sin(n*1.22),.072,(n+i)%5);
+      }
+      for(const d of [-.61,.61]){
+        const b=a+d,X=x+.167*Math.cos(b),Z=z+.167*Math.sin(b);
+        const Y=y-.073+.05*Math.sin(b);
+        piping(tree,[[x,y,z],[X,Y+.103,Z],[X,Y,Z]],.009,oak);
+        lowOval(tree,[X,Y-.068,Z],[.086,.081,.086],finishColor(d<0?0xff9124:0xfbb439));
+        leaf(X,Y+.025,Z,Math.PI/2-b,.116,-.037,.028,0);
+      }
+    }
+  });
   furnishings.push(ease=>approach(tree.rotation,'y',cycle*1.22,.46*ease));
   furnitureReset.push(()=>{cycle=0});
   inspectionForeground.pump=['citrus'];
@@ -1636,10 +1725,11 @@ function dressGreenhouse(){
   const pots=partGroup(groups.north,-2.1,1.00,-2.06);
   for(let i=0;i<3;i++){
     spool(pots,(i-1)*.315,.138,0,.102,.276,0xb04e2a,.136);
-    for(let j=0;j<5;j++)lowOval(pots,[(i-1)*.315+.075*Math.cos(j*2.39),.282+.042*j,.068*Math.sin(j*2.39)],
-      [.054,.138,.047],finishColor(j%2?0x5c803d:0x778a44)).rotation.z=Math.sin(j)*.81;
+    spool(pots,(i-1)*.315,.264,0,.143,.044,0xdf8346);
+    spool(pots,(i-1)*.315,.286,0,.125,.007,0x472e1e);
+    rosette(pots,(i-1)*.315,.286,0,.544);
   }
-  for(const z of [1.461,-1.959]){
+  for(const z of [1.461]){
     block(groups.west,-2.718,.814,z,.525,.096,1.232,oak,.026);
     for(const i of [-1,1])block(groups.west,-2.83,.412,z+.476*i,.125,.815,.117,dark,.018);
     for(let i=0;i<3;i++)block(groups.west,-2.721,.921+i*.084,z,.411,.077,.575,[0x39544d,0xc17b3a,0x743c26][i],.01).rotation.y=i*.103;
@@ -1647,7 +1737,7 @@ function dressGreenhouse(){
   aura(groups.north,[-1.59,1.88,-2.49],2.96,2.71,0xffb94d,.162);
   shadowAt(groups.north,1.36,.063,-1.99,3.588,1.928);
   shadowAt(groups.south,-1.44,.062,2.1,2.144,1.39);
-  wovenCarpet(groups.floor,.584,.081,1.11,1.895,1.012,['#30645c','#8d4932','#edd4a7','#b8844c']);
+  wovenCarpet(groups.floor,.093,.076,1.292,1.925,.929,['#30645c','#8d4932','#edd4a7','#b8844c']);
 }
 
 // Batch opaque trim within each local coordinate system. Never combine across
@@ -1693,6 +1783,565 @@ function batchWoodwork(){
     joined.setIndex(indices);
     detailMesh(parent,joined,mat,[0,0,0]);
   }
+}
+
+// Fabric, small hardware and surface finishes shared by all eight interiors.
+function toggleRoomLight(){
+  workshopDim=!workshopDim;
+  playEffect('switch');
+  needsShadow=true;
+}
+function wallSwitch(){
+  const {dark,ivory,brass}=timber;
+  const place=roomId==='lighthouse'?[2.959,1.042,.351]:
+    roomId==='greenhouse'?[2.968,1.355,.575]:[2.979,1.612,.464];
+  const base=furnishingStation('lightSwitch','Выключатель света','east',place,-Math.PI/2,[.24,.32],0,toggleRoomLight);
+  // Extend the touch area into the bare wall surrounding the plate.
+  const pad=new THREE.Mesh(new THREE.BoxGeometry(.484,.56,.07),hitMaterial);
+  pad.position.z=.087;base.add(pad);
+  block(base,0,0,0,.319,.432,.098,dark,.034);
+  block(base,0,0,.047,.295,.408,.053,brass,.022);
+  block(base,0,0,.075,.259,.372,.042,ivory,.019);
+  block(base,0,0,.102,.189,.249,.049,0x211c22,.023);
+  for(const s of [-1,1]){
+    spool(base,0,.154*s,.099,.017,.01,brass).rotation.x=Math.PI/2;
+    block(base,0,.154*s,.105,.023,.004,.002,dark).rotation.z=.51;
+  }
+  const lever=partGroup(base,0,0,.146);
+  block(lever,0,0,0,.149,.209,.081,0x21403c,.024);
+  const led=new THREE.MeshBasicMaterial({toneMapped:false});
+  block(lever,0,.055,.041,.068,.017,.008,led,.004);
+  detailMesh(lever,new THREE.TorusGeometry(.022,.005,6,24),brass,[0,-.045,.042]);
+  const glow=aura(base,[0,0,.029],.78,.82,0xffcb69,.23);
+  furnishings.push(ease=>{
+    led.color.set(workshopDim?0x64ffcb:0xffae38);
+    glow.material.opacity=workshopDim?.36:.08;
+    return approach(lever.rotation,'x',workshopDim?.33:-.33,ease);
+  });
+}
+
+function pleatedDrapes(id,x,y,z,width,height,baseColor,bandColor){
+  const mount=partGroup(groups[id],x,y,z);
+  const {brass,dark}=timber,half=width*.5,top=height*.5;
+  const textile=canvasTexture(384,640,(c,w,h)=>{
+    c.fillStyle=baseColor;c.fillRect(0,0,w,h);
+    for(let i=0;i<384;i+=3){
+      c.fillStyle=i%2?'#fff5ce12':'#301e321a';c.fillRect(i,0,1,h);
+    }
+    for(let i=0;i<640;i+=3){c.fillStyle='#ffeed510';c.fillRect(0,i,w,1)}
+    c.fillStyle='#19092146';c.fillRect(0,0,w,25);c.fillRect(0,h-51,w,51);
+    c.fillStyle=bandColor;
+    for(const dy of [22,30,h-52,h-44,h-14])c.fillRect(0,dy,w,dy===h-44?5:2);
+    for(let i=0;i<16;i++){
+      c.save();c.translate(i*24+12,h-27);c.rotate(Math.PI/4);c.fillRect(-5,-5,10,10);c.restore();
+    }
+    c.fillRect(w-11,0,6,h);
+  }).texture;
+  const linen=new THREE.MeshStandardMaterial({map:textile,side:THREE.DoubleSide,roughness:.96});
+  const rail=top+.077;
+  spool(mount,0,rail,0,.024,width+.185,brass).rotation.z=Math.PI/2;
+  for(const s of [-1,1]){
+    const edge=s*(half+.08);
+    spool(mount,edge,rail,0,.042,.044,dark).rotation.z=Math.PI/2;
+    lowOval(mount,[edge+s*.052,rail,0],[.063,.054,.054],brass);
+    spool(mount,s*(half-.04),rail,-.12,.022,.235,brass).rotation.x=Math.PI/2;
+  }
+  const folds=6;
+  let amount=Number(!!game.curtainsClosed),dragValue=null;
+  const halves=[];
+  interiorGestures.add(id);
+  const setClosed=value=>{
+    if(value===!!game.curtainsClosed)return;
+    game.curtainsClosed=value;
+    playEffect('cloth');update();
+  };
+  for(const s of [-1,1]){
+    const geo=new THREE.PlaneGeometry(1,1,folds*12,24);
+    const panel=detailMesh(mount,geo,linen,[0,0,s*.009]);
+    panel.frustumCulled=false;
+    const rings=[];
+    for(let i=0;i<=folds;i++){
+      const ring=partGroup(mount,0,rail,0);
+      detailMesh(ring,new THREE.TorusGeometry(.043,.008,8,20),brass,[0,0,0]).rotation.y=Math.PI/2;
+      block(ring,0,-.063,0,.019,.055,.016,brass);
+      rings.push(ring);
+    }
+    const control=bindControl(panel,id,()=>game.curtainsClosed?'Раздвинуть шторки':'Задвинуть шторки',()=>setClosed(!game.curtainsClosed));
+    const dragged=dx=>THREE.MathUtils.clamp(Number(!!game.curtainsClosed)-s*dx*(camera.right-camera.left)/(stage.clientWidth*half*.72),0,1);
+    control.preview=dx=>{dragValue=dx===null?null:dragged(dx)};
+    control.slide=dx=>setClosed(-s*dx>0);
+    halves.push(val=>{
+      const pos=geo.attributes.position,uv=geo.attributes.uv;
+      const span=v=>half*(val*1.012+(1-val)*(.338-.128*Math.sin(Math.PI*v*.86)+.053*v**5));
+      for(let i=0;i<pos.count;i++){
+        const u=uv.getX(i),v=1-uv.getY(i),t=u*tau*folds;
+        const bend=(1-val)*.096*Math.sin(v*Math.PI)*Math.sin(Math.PI*v*.91);
+        const fold=Math.sin(t+v*.49*Math.sin(u*Math.PI));
+        const hem=.009*(1-Math.cos(t))*(.48+v)+.007*Math.sin(u*Math.PI);
+        pos.setXYZ(i,s*(half-u*span(v)+bend),top-v*height-hem,
+          (.033+.017*v+.009*val)*fold+.014*Math.sin(t*.5)*v+.02*v);
+      }
+      pos.needsUpdate=true;geo.computeVertexNormals();geo.computeBoundingSphere();geo.computeBoundingBox();
+      rings.forEach((g,i)=>g.position.x=s*(half-i*span(0)/folds));
+    });
+  }
+  const draw=()=>halves.forEach(f=>f(amount));
+  draw();
+  furnishings.push(ease=>{
+    const goal=dragValue??Number(!!game.curtainsClosed);
+    if(amount===goal)return false;
+    amount=dragValue!==null||reducedMotion||Math.abs(amount-goal)<.002?goal:THREE.MathUtils.lerp(amount,goal,ease*.82);
+    draw();return true;
+  });
+  furnitureReset.push(()=>{dragValue=null});
+  return ()=>amount;
+}
+function windowDress(){
+  const {dark,brass,ivory}=timber;
+  if(roomId==='lighthouse'){
+    const frame=partGroup(groups.porthole,-1.75,2.08,-2.41);
+    for(const [r,t,z,mat] of [[.721,.023,-.082,dark],[.687,.019,-.034,brass],[.574,.023,-.011,brass],[.546,.009,-.017,ivory]]){
+      detailMesh(frame,new THREE.TorusGeometry(r,t,10,80),mat,[0,0,z]);
+    }
+    for(let i=0;i<12;i++){
+      const bolt=partGroup(frame,0,0,0);bolt.rotation.z=i*tau/12;
+      spool(bolt,0,.63,-.007,.034,.026,dark).rotation.x=Math.PI/2;
+      spool(bolt,0,.63,.009,.027,.014,brass).rotation.x=Math.PI/2;
+      block(bolt,0,.63,.017,.031,.006,.003,dark).rotation.z=.47;
+    }
+    block(frame,0,-.769,.015,1.92,.075,.301,dark,.018);
+    block(frame,0,-.762,.164,1.82,.017,.009,brass);
+    inspectionSizes.porthole=[1.178,.99];inspectionElevations.porthole=.54;
+    curtainPosition=pleatedDrapes('porthole',-1.75,2.071,-2.286,1.89,1.464,'#9b3b2e','#fac56d');
+  }else if(roomId==='greenhouse'){
+    inspectionSizes.observation=[1.203,1.18];inspectionElevations.observation=.44;
+    pleatedDrapes('observation',-1.59,2.121,-2.41,1.929,1.763,'#467465','#e4bc73');
+  }else{
+    const panel=groups.window;
+    const colors={kitchen:'#a94131',rail:'#2b4a63',studio:'#9c3d4d',observatory:'#284777',printshop:'#21615a',archive:'#682e45'};
+    inspectionSizes.window=[1.54,1.07];inspectionElevations.window=.37;
+    focusPositions.window.set(-1.57,2.01,-2.34);
+    for(const s of [-1,1]){
+      block(panel,s*1.11,0,.126,.118,1.62,.092,dark,.014);
+      block(panel,s*1.048,0,.171,.021,1.407,.031,brass,.007);
+      block(panel,s*.053,-.12,.182,.056,.195,.037,brass,.012);
+      block(panel,s*.092,-.088,.219,.12,.033,.049,dark,.014);
+      block(panel,s*.782,-.926,.199,.114,.245,.201,dark,.022);
+    }
+    for(const y of [-.709,.731]) block(panel,0,y,.169,2.09,.03,.031,brass,.008);
+    block(panel,0,-.786,.452,2.318,.023,.016,brass);
+    pleatedDrapes('window',0,.044,.323,2.374,1.48,colors[roomId],'#f4cb82');
+  }
+}
+function fitRoom(){
+  wallSwitch();windowDress();
+  // Round exposed corners before the static parts are combined. Small trim,
+  // glass panes, hit volumes and printed faces keep their exact dimensions.
+  room.traverse(node=>{
+    if(!node.isMesh || node.userData.hitOnly || !node.material.isMeshStandardMaterial)return;
+    const geo=node.geometry,p=geo.parameters;
+    if(geo.type!=='BoxGeometry'||p.widthSegments!==1||Math.min(p.width,p.height,p.depth)<.029)return;
+    const r=Math.min(.026,.16*Math.min(p.width,p.height,p.depth));
+    if(r>=.007 && Math.max(p.width,p.height,p.depth)>.163){
+      node.geometry=shapedBox(p.width,p.height,p.depth,r);
+    }
+  });
+}
+function finishSurfaces(){
+  // Project in object space so a grain line follows its drawer, even during
+  // a drag. A repeatable seed keeps adjacent boards different on every load.
+  let seed=79;
+  function noise(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
+  const grain=canvasTexture(512,512,(c,w,h)=>{
+    c.fillStyle='#f9f5ed';c.fillRect(0,0,w,h);
+    for(let y=0;y<h;y+=1+noise()*3){
+      const offset=noise()*tau;
+      c.strokeStyle='rgba(92,45,19,'+(.024+noise()*.113)+')';
+      c.lineWidth=.44+noise()*2;c.beginPath();
+      for(let x=0;x<=512;x+=4){
+        const a=tau*x/512,b=tau*y/512;
+        c.lineTo(x,y+5*Math.sin(2*a+b)+3*Math.cos(a-b*3)+1.2*Math.sin(a*4+offset)+noise()*.5);
+      }
+      c.stroke();
+    }
+    for(let i=0;i<11000;i++){
+      c.fillStyle=noise()<.5?'#461a1022':'#fffdda65';
+      c.fillRect(noise()*w,noise()*h,noise()*5,.8);
+    }
+  }).texture;
+  const enamel=canvasTexture(256,256,(c,w,h)=>{
+    c.fillStyle='#fbfaf8';c.fillRect(0,0,w,h);
+    for(let i=0;i<24000;i++){
+      c.fillStyle=noise()<.55?'#6140380c':'#fff7dd87';c.fillRect(noise()*w,noise()*h,1.7,1.1);
+    }
+  }).texture;
+  for(const map of [grain,enamel]){
+    map.wrapS=map.wrapT=THREE.RepeatWrapping;
+    map.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
+  }
+  const textured=new Set();
+  room.traverse(mesh=>{
+    const m=mesh.material;
+    if(!mesh.isMesh||!m?.isMeshStandardMaterial||m.transparent||m.metalness>.3||
+      (m.map&&!textured.has(m))||mesh.userData.hitOnly)return;
+    const geom=mesh.geometry,attr=geom.attributes;
+    if(!attr.normal)return;
+    const color=m.color;
+    const wood=(m.vertexColors&&!m.userData.foliage) || (color.r>color.g*1.22 && color.g>color.b*1.28 && color.r<.91);
+    if(!textured.has(m)){
+      m.map=wood?grain:enamel;
+      m.needsUpdate=true;textured.add(m);
+    }
+    const p=attr.position,n=attr.normal;
+    const uv=new THREE.BufferAttribute(new Float32Array(p.count*2),2);
+    const off=noise()*3;
+    const zoom=wood?.54:1.55;
+    const p0=geom.parameters;
+    const vertical=p0?.height>Math.max(p0?.width??0,p0?.depth??0)*1.3;
+    for(let i=0;i<p.count;i++){
+      const wall=Math.abs(n.getX(i))>.65;
+      const x=wall?p.getZ(i):p.getX(i);
+      const y=Math.abs(n.getY(i))>.65?p.getZ(i):p.getY(i);
+      uv.setXY(i,off+(vertical?y:x)*zoom,off+(vertical?x:y)*zoom*1.55);
+    }
+    geom.setAttribute('uv',uv);
+  });
+}
+
+// A photographic print is cropped to the actual mount. The rest of the
+// sheet, its bevel and the glazing strip are separate physical parts.
+function landscape(parent,x,y,z,w,h,pan=.5,magnification=1.13){
+  const g=partGroup(parent,x,y,z);
+  const {dark,brass,ivory}=timber;
+  const rail=Math.min(w,h)*.049;
+  block(g,0,0,-.016,w+rail*2,h+rail*2,.062,dark,.012);
+  block(g,0,0,.018,w,h,.027,ivory,.006);
+  for(const s of [-1,1]){
+    block(g,s*(w+rail)/2,0,.025,rail*.49,h+rail,.031,brass,.006);
+    block(g,0,s*(h+rail)/2,.025,w+rail,rail*.49,.031,brass,.006);
+    block(g,0,s*(h/2-rail),.035,w-rail*2,.008,.005,dark);
+    block(g,s*(w/2-rail),0,.035,.008,h-rail*2,.005,dark);
+  }
+  const W=w-rail*2.35,H=h-rail*2.35;
+  const art=canvasTexture(640,Math.round(640*H/W),()=>{});
+  const sheet=detailPlane(g,0,0,.038,W,H,art.texture,0,true);
+  sheet.material.toneMapped=false;
+  sheet.material.transparent=false;sheet.material.depthWrite=true;sheet.userData.ignoreHit=false;
+  const img=roomId==='lighthouse'?new Image():windowView.querySelector('img');
+  if(roomId==='lighthouse')img.src=COAST;
+  function expose(){
+    const {ctx:c,w,h}=art;
+    const iw=img.naturalWidth,ih=img.naturalHeight,scale=Math.max(w/iw,h/ih)*magnification;
+    c.drawImage(img,(w-iw*scale)*pan,(h-ih*scale)*.52,iw*scale,ih*scale);
+    c.fillStyle='#e49b3f1c';c.fillRect(0,0,w,h);
+    const shade=c.createRadialGradient(.5*w,.48*h,.21*w,.5*w,.52*h,.69*Math.max(w,h));
+    shade.addColorStop(0,'#ffefa40a');shade.addColorStop(1,'#130d29a4');
+    c.fillStyle=shade;c.fillRect(0,0,w,h);
+    art.texture.needsUpdate=needsShadow=true;
+  }
+  if(img.naturalWidth)expose();else img.addEventListener('load',expose,{once:true});
+  return g;
+}
+
+
+// Build a whole canopy as a single mesh. Each blade has a folded centre,
+// a brighter midrib and a tip that curves under its own weight.
+function foliage(parent,build){
+  const pos=[],colour=[],indices=[];
+  const palette=[0x336849,0x537a39,0x779544,0x46724c,0x87a04c].map(x=>new THREE.Color(x).convertSRGBToLinear());
+  const rib=new THREE.Color(0xc0c572).convertSRGBToLinear();
+  function leaf(x,y,z,azimuth,reach,rise,halfWidth,shade){
+    const ux=Math.sin(azimuth),uz=Math.cos(azimuth);
+    const base=pos.length/3,green=palette[shade%palette.length];
+    const length=Math.hypot(reach,rise);
+    for(let i=0;i<=6;i++){
+      const t=i/6,arc=Math.sin(Math.PI*t),span=halfWidth*(.006+Math.pow(arc,.76));
+      for(const q of [-1,-.045,0,.045,1]){
+        const v=span*q;
+        pos.push(x+ux*reach*t+uz*v, y+rise*t+arc*length*.253+Math.abs(v)*.36, z+uz*reach*t-ux*v);
+        const c=q===0?rib:green,k=.73+.39*t+(q>0?.09:0);
+        colour.push(c.r*k,c.g*k,c.b*k);
+      }
+      if(i)for(let k=0;k<4;k++){
+        const a=base+(i-1)*5+k;
+        indices.push(a,a+5,a+1,a+1,a+5,a+6);
+      }
+    }
+  }
+  build(leaf);
+  const geom=new THREE.BufferGeometry();
+  geom.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  geom.setAttribute('color',new THREE.Float32BufferAttribute(colour,3));
+  geom.setIndex(indices);geom.computeVertexNormals();
+  const mat=new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.7});
+  mat.userData.foliage=true;
+  return detailMesh(parent,geom,mat,[0,0,0]);
+}
+function rosette(parent,x,y,z,size){
+  foliage(parent,leaf=>{
+    for(let i=0;i<15;i++){
+      const a=i*2.399;
+      leaf(x,y,z,a,(.309-.013*i)*size,(.047+.021*i)*size,.069*size,i);
+    }
+  });
+}
+
+function lidControl(node,id,unlocked,closed,kind='door'){
+  bindControl(node,id,()=>game[closed]?'Открыть':'Закрыть',()=>{
+    game[closed]=!game[closed];
+    playEffect(game[closed]?kind+'-close':kind);update();
+  },()=>game[unlocked]);
+}
+function rim(parent,x,y,z,r,width,material){
+  return detailMesh(parent,new THREE.TorusGeometry(r,width,9,64),material,[x,y,z]);
+}
+function dialFace(parent,radius,fill='#fff0c8'){
+  const {dark,brass}=timber;
+  const g=partGroup(parent);g.scale.setScalar(radius/.32);
+  spool(g,0,0,0,.382,.123,dark).rotation.x=Math.PI/2;
+  spool(g,0,0,.068,.36,.069,brass).rotation.x=Math.PI/2;
+  rim(g,0,0,.097,.346,.019,dark);
+  rim(g,0,0,.113,.321,.011,brass);
+  const dial=canvasTexture(640,640,(c,w,h)=>{
+    c.translate(320,320);
+    const paper=c.createRadialGradient(-64,-60,13,0,0,319);
+    paper.addColorStop(0,fill);paper.addColorStop(.82,'#f1d8a9');paper.addColorStop(1,'#92653d');
+    c.fillStyle=paper;c.beginPath();c.arc(0,0,319,0,tau);c.fill();
+    c.strokeStyle='#926741';c.lineWidth=2;
+    for(const r of [300,261,175,169,46]){c.beginPath();c.arc(0,0,r,0,tau);c.stroke()}
+    c.fillStyle='#42271d';
+    for(let i=0;i<60;i++){
+      c.fillRect(i%5?-1.5:-4,-295,i%5?3:8,i%5?12:30);
+      c.rotate(tau/60);
+    }
+    for(let i=1;i<=12;i++)printLine(c,String(i),Math.sin(tau*i/12)*215,-Math.cos(tau*i/12)*215+3,56,'#332823',87);
+    printLine(c,'✦',0,-108,49,'#985528',82);
+    printLine(c,'N  ·  1 9 2 6',0,108,20,'#704632',180);
+  }).texture;
+  detailPlane(g,0,0,.113,.64,.64,dial,0,true);
+  const hands=[];
+  for(const [i,length] of [.158,.232,.276].entries()){
+    const hand=partGroup(g,0,0,.125+i*.012);
+    const m=i===2?finishColor(0xa32a1a):finishColor(0x152c32);
+    block(hand,0,(length-.046)/2,0,[.022,.014,.006][i],length+.046,.009,m,.003);
+    if(i<2){
+      block(hand,0,length-.023,0,.027,.027,.009,m).rotation.z=Math.PI/4;
+      block(hand,0,length-.023,.005,.012,.012,.003,brass).rotation.z=Math.PI/4;
+    }else rim(hand,0,-.055,0,.015,.004,m);
+    hands.push(hand);
+  }
+  spool(g,0,0,.159,.024,.021,brass).rotation.x=Math.PI/2;
+  spool(g,0,0,.174,.011,.01,dark).rotation.x=Math.PI/2;
+  return hands;
+}
+function cellModel(parent,x,y,z){
+  const cell=partGroup(parent,x,y,z);
+  spool(cell,0,0,0,.049,.294,0x1d343e).rotation.z=Math.PI/2;
+  spool(cell,.104,0,0,.051,.087,0xd97532).rotation.z=Math.PI/2;
+  for(const x of [-.145,.145])spool(cell,x,0,0,.051,.013,timber.brass).rotation.z=Math.PI/2;
+  spool(cell,.157,0,0,.024,.018,timber.ivory).rotation.z=Math.PI/2;
+  const marking=canvasTexture(432,106,(c,w,h)=>{
+    printLine(c,'−    AA      +',216,54,60,'#ffecb6',402);
+  }).texture;
+  detailPlane(cell,0,0,.052,.271,.067,marking);
+  return cell;
+}
+function keeperClock(){
+  const {brass,dark,oak,patina}=timber;
+  const g=furnishingStation('clock','Часы смотрителя','north',[2.392,2.284,-2.548],0,[.485,.666],.35);
+  focusPositions.clock.y=2.187;
+  const hands=dialFace(g,.326);
+  block(g,0,-.367,-.031,.561,.432,.164,dark,.027);
+  block(g,0,-.568,.029,.609,.048,.221,oak,.016);
+  block(g,0,-.456,.061,.502,.185,.049,patina,.017);
+  block(g,0,-.454,.089,.399,.129,.026,0x181816,.012);
+  for(const s of [-1,1])block(g,s*.184,-.454,.116,.017,.106,.045,brass);
+  clockCell=cellModel(g,0,-.452,.145);
+  const cover=partGroup(g,0,-.543,.211);
+  block(cover,0,.087,0,.489,.178,.035,oak,.012);
+  block(cover,0,.089,.022,.439,.132,.013,patina,.006);
+  const logo=cellIcon();
+  detailPlane(cover,0,.086,.031,.186,.092,logo);
+  for(const x of [-.154,.154])spool(cover,x,0,.014,.022,.097,brass).rotation.z=Math.PI/2;
+  let open=false,last=-1;
+  bindControl(cover,'clock',()=>open?'Закрыть отсек':'Открыть отсек',()=>{
+    open=!open;playEffect(open?'door':'door-close');needsShadow=true;
+  });
+  bindControl(clockCell,'clock','Взять батарейку',()=>{
+    game.stoppedAt=Date.now();take('cell');
+  },()=>open&&!game.cellFound);
+  furnishings.push(ease=>{
+    let changed=approach(cover.rotation,'x',open?1.99:0,ease);
+    const now=game.stoppedAt||Date.now(),tick=Math.floor(now/1000);
+    if(tick!==last){
+      const time=new Date(now),sec=time.getSeconds(),min=time.getMinutes()+sec/60;
+      const fractions=[(time.getHours()+min/60)/12,min/60,sec/60];
+      hands.forEach((hand,i)=>hand.rotation.z=-tau*fractions[i]);
+      last=tick;changed=changed||g.visible;
+    }
+    return changed;
+  });
+  furnitureReset.push(()=>{open=false});
+}
+function cellIcon(){
+  return canvasTexture(384,192,(c,w,h)=>{
+    c.strokeStyle=c.fillStyle='#ffdc8a';c.lineWidth=12;
+    c.strokeRect(29,31,297,130);c.fillRect(333,66,29,60);
+    printLine(c,'−     +',177,96,98,'#ffdc8a',244);
+  }).texture;
+}
+function lockerBase(g){
+  const {dark,brass,patina,oak}=timber,y=-1.291;
+  block(g,0,y,-.177,1.56,.634,.067,dark);
+  block(g,0,y-.279,0,1.626,.111,.646,oak,.015);
+  block(g,0,y-.234,.331,1.542,.014,.019,brass);
+  for(const x of [-.75,0,.75])block(g,x,y,.012,.079,.541,.418,oak);
+  for(let i=0;i<3;i++)block(g,-.367,y-.172+i*.084,-.014,.456,.072,.237,[0x32565a,0xd3a451,0x7d352a][i],.01);
+  const socket=partGroup(g,.371,y,.023);
+  block(socket,0,0,0,.503,.344,.157,dark,.017);
+  block(socket,0,0,.085,.452,.308,.029,brass,.012);
+  block(socket,0,0,.109,.415,.253,.023,patina,.01);
+  for(const x of [-.124,.124])block(socket,x,0,.138,.047,.157,.046,brass,.01);
+  socket.add(spareFuse);
+  spareFuse.position.set(0,0,.19);spareFuse.scale.setScalar(1.88);
+  let side=0;
+  function set(value){
+    if(value===side)return;
+    side=value;playEffect(side?'drawer':'drawer-close');needsShadow=true;
+  }
+  for(const s of [-1,1]){
+    const panel=partGroup(g,s*.368,y,s>0?.37:.265);
+    block(panel,0,0,0,.737,.522,.047,patina,.019);
+    block(panel,0,0,.023,.642,.414,.025,oak,.013);
+    block(panel,0,0,.037,.602,.378,.02,0x325d57,.009);
+    block(panel,-.274,0,.061,.041,.242,.029,brass,.009);
+    if(s===1){
+      block(panel,.024,0,.062,.386,.163,.039,dark,.016);
+      const mark=detailPlane(panel,.025,0,.087,.248,.124,cellIcon(),0,true);
+      const installed=cellModel(panel,.021,0,.096);
+      furnishings.push(()=>{mark.visible=!game.cellIn;installed.visible=!!game.cellIn});
+    }
+    const operate=()=>{
+      if(s===1&&!game.cellIn&&(!game.fuseFound||held('cell'))){
+        if(!held('cell')){playEffect('switch');return}
+        useAt('cell');if(!game.cellIn)return;
+      }
+      set(side===s?0:s);
+    };
+    const control=bindControl(panel,'locker',()=>s>0&&!game.cellIn&&(!game.fuseFound||held('cell'))?'Вставить батарейку':t('Дверца {0}',s===1?4:3),operate);
+    control.slide=dx=>{if(Math.abs(dx)>7 && (s*dx<0)!==(side===s))operate()};
+    furnishings.push(ease=>approach(panel.position,'x',side===s?(s===-1?.212:-.338):.368*s,ease));
+  }
+  bindControl(spareFuse,'locker','Взять предохранитель',()=>take('fuse'),()=>side===1&&game.cellIn&&!game.fuseFound);
+  furnitureReset.push(()=>{side=0});
+}
+
+// Cabinet coordinates are relative to the centre of its front elevation.
+// A leaf pivots with its handle, inset panel, hinge pins and inner surface.
+function sideboard(id,wall,x,y,z,width,depth,finish){
+  const {dark,oak,brass}=timber;
+  const half=width/2,D=depth/2,H=(y-.171)/2;
+  const g=furnishingStation(id,'Тумба',wall,[x,H+.119,z],{east:-Math.PI/2,north:0,south:Math.PI}[wall],[half*1.21+.135,.69],2.41);
+  interiorGestures.add(id);
+  const wood=roomId==='greenhouse'?oak:chapterMaterials.wood;
+  block(g,0,H+.051,0,width+.046,.102,depth+.029,wood,.019);
+  block(g,0,H+.033,D+.015,width-.014,.015,.017,brass,.005);
+  block(g,0,-H-.056,0,width-.073,.108,depth-.069,dark,.015);
+  block(g,0,-H-.013,0,width-.009,.048,depth-.018,wood,.011);
+  block(g,0,0,-D+.047,width-.084,H*2,.056,dark);
+  block(g,0,0,-.021,.075,H*2,depth-.112,wood);
+  const sides=[false,false],leaves=[];
+  for(const [i,s] of [-1,1].entries()){
+    block(g,s*(half-.058),0,-.021,.085,H*2,depth-.072,dark,.01);
+    const hinge=partGroup(g,s*(half-.061),0,D-.047);
+    const W=half-.066;
+    const leaf=partGroup(hinge,-s*W*.5);
+    block(leaf,0,0,0,W,2*H-.019,.062,finish,.013);
+    block(leaf,0,0,.03,W-.095,2*H-.101,.021,wood,.008);
+    block(leaf,0,0,.039,W-.131,2*H-.14,.027,finish,.01);
+    for(const direction of [-1,1]){
+      block(leaf,0,direction*(H-.072),.05,W-.128,.009,.009,brass);
+      spool(hinge,0,direction*H*.63,.024,.021,.117,brass);
+    }
+    const u=-s*(W/2-.138);
+    block(leaf,u,0,.058,.081,.224,.022,dark,.01);
+    piping(leaf,[[u,-.083,.062],[u,-.069,.143],[u,.069,.143],[u,.083,.062]],.022,brass);
+    for(const dx of [-.22,.22])if(W>.75)block(leaf,dx,0,.053,.013,2*H-.181,.011,wood);
+    function move(value){
+      if(value===sides[i])return;
+      sides[i]=value;needsShadow=true;
+      playEffect(value?'door':'door-close');
+    }
+    const handle=bindControl(hinge,id,()=>t('Дверца {0}',i+1),()=>move(!sides[i]));
+    handle.slide=dx=>move(s*dx>0);
+    const angle=id==='plants'&&s>0?1.044:id==='console'&&s<0?1.30:1.739;
+    furnishings.push(ease=>approach(hinge.rotation,'y',sides[i]?s*angle:0,ease));
+    leaves.push(leaf);
+  }
+  furnitureReset.push(()=>sides.fill(false));
+  return {g,half,H,D,sides,leaves};
+}
+function ribbedJar(parent,x,y,z,color,mark='',size=1){
+  const g=partGroup(parent,x,y,z);
+  g.scale.setScalar(size);
+  const {dark,ivory,brass}=timber;
+  spool(g,0,.157,0,.106,.302,color,.114);
+  for(const y of [.029,.274])spool(g,0,y,0,.117,.012,brass);
+  spool(g,0,.306,0,.122,.043,dark);
+  spool(g,0,.334,0,.106,.016,brass);
+  if(mark){
+    block(g,0,.163,.111,.14,.132,.013,ivory,.006);
+    detailPlane(g,0,.163,.12,.127,.121,canvasTexture(96,96,c=>printLine(c,mark,48,50,59,'#63381d')).texture);
+  }
+  return g;
+}
+function pottingCabinet(){
+  const {dark,brass,patina}=timber;
+  const {g,H,sides}=sideboard('plants','east',2.716,.718,1.816,1.411,.625,patina);
+  inspectionForeground.plants=['cushion','citrus'];
+  inspectionForeground.observation.push('ivy','sconce');
+  inspectionForeground.tags.push('cushion');
+  inspectionForeground.distribution.push('plants');
+  for(const x of [-.478,-.215])ribbedJar(g,x,-H+.011,.042,0xaf502e,x>-.3?'II':'I',.88);
+  const board=partGroup(g,.281,.008,.021);
+  block(board,0,0,0,.488,.351,.103,0x293f3b,.018);
+  block(board,0,0,.059,.443,.299,.019,0x99572e,.008);
+  block(board,0,0,.078,.405,.262,.011,0x182b25);
+  const hook=partGroup(board,-.113,.061,.118);
+  spool(hook,0,0,0,.018,.076,brass).rotation.x=Math.PI/2;
+  benchKey=partGroup(board,.003,0,.141);
+  rim(benchKey,-.112,0,0,.068,.018,brass);
+  block(benchKey,.047,0,0,.198,.033,.031,0xfddd77,.008);
+  for(const x of [.073,.124])block(benchKey,x,-.032,0,.027,.077,.032,brass);
+  bindControl(benchKey,'plants','Взять ключ от стола',()=>take('benchKey'),()=>sides[1]&&!game.benchKeyFound);
+  const plate=partGroup(groups.drawer,1.734,.841,-1.416);
+  spool(plate,0,0,0,.083,.068,brass).rotation.x=Math.PI/2;
+  const lock=partGroup(plate,0,0,.037);
+  spool(lock,0,.013,0,.027,.01,dark).rotation.x=Math.PI/2;
+  block(lock,0,-.018,0,.023,.052,.009,dark);
+  furnishings.push(ease=>approach(lock.rotation,'z',game.benchUnlocked?Math.PI/2:0,ease));
+  for(const x of [.775,1.92])spool(groups.drawer,x,.835,-1.442,.023,.017,brass).rotation.x=Math.PI/2;
+  const tank=partGroup(groups.tank,.81,.26,2.12,Math.PI);
+  for(const y of [.166,1.052]){
+    rim(tank,0,y,0,.372,.012,brass).rotation.x=Math.PI/2;
+    for(let i=0;i<12;i++){
+      const g=partGroup(tank,0,y,0,i*tau/12);
+      spool(g,0,0,.381,.021,.035,brass).rotation.x=Math.PI/2;
+    }
+  }
+  for(const y of [.196,1.006])block(tank,-.401,y,.181,.045,.049,.297,brass);
+  block(tank,-.404,.602,.331,.089,.83,.021,patina,.009);
+  for(let i=0;i<=12;i++)block(tank,-.413,.242+i*.06,.346,i%3?.031:.062,.009,.015,brass);
+  const arch=partGroup(groups.exit,2.911,.62,-.63,-Math.PI/2);
+  block(arch,0,0,0,1.063,.639,.044,patina,.024);
+  for(const s of [-1,1]){
+    block(arch,s*.488,0,.023,.016,.563,.016,brass);
+    block(arch,0,s*.276,.023,.982,.016,.016,brass);
+  }
+  for(const x of [-.32,-.16,0,.16,.32])block(arch,x,0,.024,.021,.533,.026,0x366456,.01);
+  const leaf=partGroup(groups.seedbox,-1.49,.485,1.611,Math.PI);
+  for(const x of [-.327,.327])for(const y of [-.066,.066])
+    spool(leaf,x,y,0,.016,.025,brass).rotation.x=Math.PI/2;
 }
 
 const firstAngle = Math.PI/4;
@@ -2199,7 +2848,8 @@ function animate(time = performance.now()) {
   const radius = 11.5;
   const horizontal = Math.cos(windowState.pitch)*radius;
   orbit.set(Math.sin(angle)*horizontal,Math.sin(windowState.pitch)*radius,Math.cos(angle)*horizontal);
-  let zoom = Math.max(3.89,4.57/aspect);
+  // Leave room for the back corner and the foot of the plinth in landscape.
+  let zoom = Math.max(4.24,4.57/aspect);
   if (inspected) {
     focusTarget.copy(focusPositions[inspected]);
     const [radiusX,radiusY] = inspectingHeld ? [.15,.14] : inspectionSizes[inspected] ?? [1.12,.64];
